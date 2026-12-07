@@ -22,6 +22,15 @@ export type Release = {
  */
 export const RELEASES: Release[] = [
   {
+    date: "2026-12-07",
+    title: "Naazhi is now open source",
+    summary: "The code for Naazhi is now free software under the GNU AGPL-3.0, so you can read it, change it and run it yourself.",
+    tone: "mint",
+    changes: [
+      { kind: "new", platform: "web", text: "Naazhi’s source code is on GitHub under the GNU AGPL-3.0 license. The Naazhi name and logo are not covered." },
+    ],
+  },
+  {
     date: "2026-11-22",
     title: "Memory in the Settings menu",
     summary: "Memory now has its own place in Settings, so you can find it and switch it on.",

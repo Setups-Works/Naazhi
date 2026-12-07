@@ -92,6 +92,12 @@ Tokens are at the top of `apps/web/src/app/globals.css`; the rules are in [`docs
 
 Naazhi is deployed to Azure as a container by GitHub Actions (`.github/workflows/deploy-azure-docker.yml`). Releases follow [`docs/RELEASE_FOR_AGENTS.md`](docs/RELEASE_FOR_AGENTS.md): apply migrations first, then ship the app.
 
+## License
+
+Naazhi is free software under the [GNU Affero General Public License v3.0 only](LICENSE). If you run a modified version as a network service, you must offer its source to the people who use it.
+
+The Naazhi name and logo are not covered by this license.
+
 ## Logos & trademarks
 
 Files in `apps/web/public/logos/` belong to their respective owners and are shown only to indicate supported integrations. Icons elsewhere are [Font Awesome Free](https://fontawesome.com) (solid).

@@ -1,5 +1,6 @@
 {
   "name": "untitled-project",
+  "license": "AGPL-3.0-only",
   "private": true,
   "version": "9.4.0",
   "packageManager": "pnpm@12.11.2",

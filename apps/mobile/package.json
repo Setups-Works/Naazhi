@@ -1,5 +1,6 @@
 {
   "name": "mobile",
+  "license": "AGPL-3.0-only",
   "main": "index.ts",
   "version": "9.4.0",
   "dependencies": {

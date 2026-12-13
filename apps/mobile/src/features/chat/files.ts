@@ -6,6 +6,7 @@ import { FILES_BUCKET } from "@/features/attachments/useSignedUrls";
 import { mobileEnv } from "@/config/env";
 import { authClient } from "@/lib/auth-client";
 import { createUploadId } from "@/lib/uploadId";
+import { reportApi } from "@untitled/api-client";
 
 /** A file chosen on this device and not uploaded yet. */
 export type PendingFile = { uri: string; name: string; type: string; size: number };
@@ -30,6 +31,7 @@ export async function uploadChatFile(userId: string, chatId: string, file: Pendi
     credentials: "omit",
     body,
   });
+  reportApi("PUT", "/api/v1/storage/o/", res);
   if (!res.ok) {
     const j = (await res.json().catch(() => ({}))) as { error?: string };
     throw new Error(j.error ?? `Couldn’t upload ${file.name}.`);

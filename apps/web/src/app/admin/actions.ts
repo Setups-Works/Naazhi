@@ -8,6 +8,7 @@ import { purgePrefix } from "../../server/storage";
 import { adminDb, assertAdmin, audit, getUserById, isRootAdmin, type AdminUser, type AppUser } from "../../server/session";
 import { EMAIL_RE } from "../../lib/validate";
 import { ServiceError } from "../../server/errors";
+import { draftAdminMessage } from "../../server/services/ai/adminMessage";
 import { pushConfigured, sendAdminMessage } from "../../server/services/notifications/notifications.service";
 import { adminMessage } from "../../server/services/notifications/notifications.schema";
 
@@ -327,6 +328,18 @@ export async function deleteAnnouncement(id: string): Promise<Result> {
 }
 
 /* ---------- messages to users (inbox + push) ---------- */
+/** Writes a title and message from a description, for the admin to check and edit. Sends nothing. */
+export async function writeAdminMessage(situation: string): Promise<{ ok: true; title: string; body: string } | { ok: false; error: string }> {
+  try {
+    const me = await assertAdmin();
+    const text = typeof situation === "string" ? situation.trim().slice(0, 1000) : "";
+    if (!text) return { ok: false, error: "Describe what you want to tell people." };
+    return { ok: true, ...(await draftAdminMessage(me.id, text)) };
+  } catch (e) {
+    return { ok: false, error: e instanceof ServiceError ? e.message : "Couldn’t write that." };
+  }
+}
+
 export async function sendMessageToUsers(title: string, body: string, to: string[]): Promise<Result> {
   try {
     const me = await assertAdmin();

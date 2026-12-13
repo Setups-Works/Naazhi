@@ -9,6 +9,7 @@ import { mobileEnv } from "@/config/env";
 import { paletteFor } from "@/constants/theme";
 import { qk } from "@/lib/queryKeys";
 import { useBillingActions } from "./queries";
+import { track } from "@/features/analytics";
 
 /**
  * Pays for a plan with Razorpay's native checkout (autopay: UPI AutoPay, card, e-mandate in India; card in US dollars everywhere else). The server creates the subscription and
@@ -38,6 +39,7 @@ export function usePlanPicker(billing: MyBilling | undefined, onError: (message:
     setPaying(plan.id);
     try {
       const s = await billingApi.checkout(plan.id);
+      track("checkout_open", { plan: plan.id });
       let sdk: typeof import("react-native-razorpay").default;
       try {
         sdk = (await import("react-native-razorpay")).default;
@@ -51,13 +53,14 @@ export function usePlanPicker(billing: MyBilling | undefined, onError: (message:
           if (e?.code === 0 || e?.code === 2) return null;
           throw new Error("That payment didn’t go through. You haven’t been charged. Try again or use another method.");
         });
-      if (!r) return;
+      if (!r) return track("checkout_closed", { plan: plan.id });
       const data = await billingApi
         .confirm({ paymentId: r.razorpay_payment_id, subscriptionId: r.razorpay_subscription_id ?? s.subscription_id, signature: r.razorpay_signature })
         .catch(() => {
           throw new Error("Your payment went through but we couldn’t confirm it yet. It will appear shortly; contact us if it doesn’t.");
         });
       qc.setQueryData(qk.billing, data);
+      track("checkout_done", { plan: plan.id });
     } catch (e) {
       onError(e instanceof Error && e.message ? e.message : errorMessage(e));
     } finally {

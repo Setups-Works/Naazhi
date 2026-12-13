@@ -7,6 +7,8 @@ export * from "./composioActions";
 /** The Zoho services a card can show. The same list is in apps/web/src/lib/zoho (a unit test keeps the two equal). */
 export const ZOHO_SERVICE_IDS = ["mail", "calendar", "cliq", "workdrive", "projects", "sign", "crm", "books", "billing", "expense", "desk", "people", "recruit"] as const;
 
+/** A time of day on the person's own clock, "HH:MM". */
+const clock = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const recurrenceRule = z.string().regex(/^(daily|weekdays|weekly|biweekly|monthly|yearly|nth:([1-4]|last):(sun|mon|tue|wed|thu|fri|sat))$/);
 /** What a change draft can point at. A to-do or note is found by words (`match`); a journal entry by its day (`match` is a date). */
@@ -27,6 +29,8 @@ export const chatActionSchema = z.discriminatedUnion("kind", [
     title: z.string().trim().min(1).max(300),
     description: z.string().max(5000),
     due_date: date.nullable(),
+    /** When to remind on the due date; absent when no time was asked for. */
+    remind_time: clock.nullish(),
     /** How a repeating to-do repeats ("monthly", or "nth:2:wed" for the 2nd Wednesday of every month); absent for a one-off. */
     recurrence: z
       .string()
@@ -63,6 +67,7 @@ export const chatActionSchema = z.discriminatedUnion("kind", [
     text: z.string().max(10_000).optional(),
     append: z.boolean().optional(),
     due_date: date.nullable().optional(),
+    remind_time: clock.nullish(),
     recurrence: recurrenceRule.nullish(),
     done: z.boolean().optional(),
   }),
@@ -100,11 +105,11 @@ export function changeDraftOk(a: ChatAction): boolean {
   if (a.target === "journal" && !/^\d{4}-\d{2}-\d{2}$/.test(a.match)) return false;
   if (a.kind === "delete_item") return true;
   const t = a.target;
-  const any = a.title !== undefined || a.text !== undefined || a.due_date !== undefined || a.recurrence !== undefined || a.done !== undefined;
+  const any = a.title !== undefined || a.text !== undefined || a.due_date !== undefined || a.remind_time !== undefined || a.recurrence !== undefined || a.done !== undefined;
   if (!any) return false;
   // Fields that do not belong to the thing being changed would be silently ignored, so refuse the draft instead.
-  if (t === "journal") return a.title === undefined && a.due_date === undefined && a.recurrence === undefined && a.done === undefined;
-  if (t === "note") return a.due_date === undefined && a.recurrence === undefined && a.done === undefined;
+  if (t === "journal") return a.title === undefined && a.due_date === undefined && a.remind_time === undefined && a.recurrence === undefined && a.done === undefined;
+  if (t === "note") return a.due_date === undefined && a.remind_time === undefined && a.recurrence === undefined && a.done === undefined;
   return true;
 }
 

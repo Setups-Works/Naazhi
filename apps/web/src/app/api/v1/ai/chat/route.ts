@@ -27,7 +27,7 @@ export async function POST(req: Request) {
     localDate: p.data.localDate,
     signal: req.signal,
   });
-  if (!r.ok) return json({ error: r.error }, r.status);
+  if (!r.ok) return json({ error: r.error, code: r.code }, r.status);
   return new Response(r.stream, {
     headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store", "x-accel-buffering": "no" },
   });

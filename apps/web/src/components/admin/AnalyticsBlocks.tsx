@@ -32,53 +32,7 @@ export function Stat({ label, value, hint }: { label: string; value: number; hin
   );
 }
 
-/** One bar per day. Several series stack (first one on top); `legend` names them in the same order. */
-export function DayChart({ label, series, legend }: { label: string; series: Series[]; legend?: string[] }) {
-  const days = series[0]?.length ?? 0;
-  const totals = Array.from({ length: days }, (_, i) => series.reduce((a, s) => a + (s[i]?.n ?? 0), 0));
-  const max = Math.max(1, ...totals);
-  const dots = ["bg-(--data)", "bg-ink-3", "bg-green-fg"];
-  const dateAt = (i: number) => series[0]?.[i]?.label ?? "";
-  const empty = totals.every((t) => t === 0);
-  return (
-    <div>
-      {legend && (
-        <div className="mb-3 flex flex-wrap gap-x-4 gap-y-1 text-[12.5px] text-fg-muted">
-          {legend.map((l, i) => (
-            <span key={l} className="inline-flex items-center gap-1.5">
-              <i className={`size-2 rounded-full ${dots[i]}`} /> {l}
-            </span>
-          ))}
-        </div>
-      )}
-      <div
-        role="img"
-        aria-label={`${label}: highest ${num(max)} in a day, ${num(totals.reduce((a, b) => a + b, 0))} in total`}
-        className="relative flex h-[132px] items-end gap-[2px] border-b border-line"
-      >
-        {empty && <span className="absolute inset-0 grid place-items-center text-[12.5px] text-fg-faint">Nothing in this period yet.</span>}
-        {totals.map((t, i) => (
-          <div key={i} className="group relative flex h-full min-w-0 flex-1 flex-col justify-end" title={`${dateAt(i)}: ${num(t)}`}>
-            {t === 0 ? (
-              <i className="h-[2px] rounded-full bg-line-2" />
-            ) : (
-              series.map((s, k) => {
-                const v = s[i]?.n ?? 0;
-                return v ? <i key={k} className={`block w-full first:rounded-b-none last:rounded-t-[3px] ${dots[k] ?? dots[0]} group-hover:opacity-80`} style={{ height: `${(v / max) * 100}%` }} /> : null;
-              })
-            )}
-          </div>
-        ))}
-      </div>
-      <div className="mt-1.5 flex justify-between text-[11.5px] text-fg-faint">
-        <span>{dateAt(0)}</span>
-        <span>{dateAt(Math.floor(days / 2))}</span>
-        <span>{dateAt(days - 1)}</span>
-      </div>
-      <div className="mt-2 text-[11.5px] text-fg-faint">Highest day: {num(max)}</div>
-    </div>
-  );
-}
+export { DayChart } from "./DayChart";
 
 /** Rows with a thin bar showing each item's share of `of` (defaults to the sum). */
 export function Breakdown({ data, of, empty = "Nothing yet." }: { data: Series; of?: number; empty?: string }) {

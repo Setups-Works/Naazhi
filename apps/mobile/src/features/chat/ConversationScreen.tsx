@@ -10,6 +10,8 @@ import { uploadChatFile, type PendingFile } from "./files";
 import { useAiProviders } from "./providers";
 import { useChatActions, useMessages } from "./queries";
 import { streamReply } from "./streamReply";
+import { AiPlanPrompt } from "@/features/billing/AiPlanPrompt";
+import { NO_PLAN_CODE } from "@untitled/logic";
 import { prettyTitle } from "./text";
 import type { Attachment } from "@untitled/types";
 import { AppText } from "@/components/ui/AppText";
@@ -51,6 +53,7 @@ export function Conversation({
   const { providers, provider, select: selectProvider, loading: providersLoading } = useAiProviders();
   const { createChat, addMessage, refreshMessages } = useChatActions();
   const [error, setError] = useState("");
+  const [needsPlan, setNeedsPlan] = useState(false);
   const [streaming, setStreaming] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const abort = useRef<AbortController | null>(null);
@@ -76,6 +79,7 @@ export function Conversation({
     if (busy || (!text && !files.length) || !user) return false;
     setBusy(true);
     setError("");
+    setNeedsPlan(false);
     try {
       let target = chatId;
       if (!target) {
@@ -102,7 +106,8 @@ export function Conversation({
       setStreaming("");
       try {
         const failure = await streamReply({ chatId: target, provider, signal: controller.signal, onText: setStreaming });
-        if (failure) setError(failure);
+        if (failure?.code === NO_PLAN_CODE) setNeedsPlan(true);
+        else if (failure) setError(failure.message);
       } catch {
         if (!controller.signal.aborted) setError("The AI couldn’t reply. Your message was saved.");
       } finally {
@@ -139,6 +144,8 @@ export function Conversation({
         <>
           {noAi ? <ChatSystemMessage>No AI is selected. Messages are saved to the chat without replies.</ChatSystemMessage> : null}
           {error ? <ChatSystemMessage kind="error">{error}</ChatSystemMessage> : null}
+
+          {needsPlan ? <AiPlanPrompt /> : null}
 
           {streaming !== null ? (
             <View style={styles.stopRow}>

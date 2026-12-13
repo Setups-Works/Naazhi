@@ -38,6 +38,8 @@
 
 A person with **no plan** (never chosen, or ended) gets **no AI on our key**: `aiAccessFor` refuses with `NO_PLAN` ("Choose a plan to use Naazhi’s AI…"). The rest of the workspace works without a plan. Models the person connected themselves in the model picker (their own API key, their ChatGPT sign-in) and Puter.js (their own Puter account, in the browser) are paid by them and keep working without a plan.
 
+In the chat (web, desktop and phone app) that refusal carries `code: "no_plan"` and shows a card with two choices, Subscription and Bring your own key (`features/billing/AiPlanPrompt` on each platform).
+
 **Nothing here is hard-coded.** Prices, allowances, the token rate, names, taglines, feature lines, order and availability all live in `billing_plans` and are edited in **Admin → Plans**. The pricing page, Settings and the phone app read the same rows. The seed values in the migration are placeholders in rupees (₹749 a month, ₹150 per 1M tokens), not announced prices. Amounts are stored in paise (the smallest unit); ``formatMoney`` formats them (`en-IN` for INR). The only things in code are the three plan ids (also a check constraint) and the list of own-key providers.
 
 ## Rules (all in `services/billing/billing.service.ts`)

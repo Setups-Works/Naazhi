@@ -24,7 +24,7 @@ import {
 import type { Task, TaskList } from "../../../lib/workspace";
 import DatePopover from "./DatePopover";
 import { rangeLabel } from "../../../lib/dates";
-import { PRIORITIES, REMINDER_TIMES, clockLabel, clockOf, recurrenceChoices, recurrenceLabel, firstDue, type Draft } from "../../../lib/tasks";
+import { PRIORITIES, clockLabel, clockOf, recurrenceChoices, recurrenceLabel, firstDue, reminderTimes, type Draft } from "../../../lib/tasks";
 import { addDays, dayLabel } from "../../../lib/dates";
 import Modal from "../../ui/Modal";
 import Menu, { MenuItem, MenuLabel, MenuRadioGroup, MenuRadioItem, MenuSeparator } from "../../ui/Menu";
@@ -279,7 +279,7 @@ export default function TaskPanel({
                 aria-label="Reminder time"
               >
                 <option value="">No reminder</option>
-                {REMINDER_TIMES.map((x) => (
+                {reminderTimes(clockOf(t.remind_time)).map((x) => (
                   <option key={x} value={x}>
                     {clockLabel(x)}
                   </option>

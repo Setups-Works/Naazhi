@@ -1,9 +1,12 @@
 "use client";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
-import { INBOX_POLL_MS, notificationTarget, remindAt } from "@untitled/logic";
+import { INBOX_POLL_MS, notificationTarget, planReminders, REMINDER_HOURS, REMINDER_LEAD_MINUTES } from "@untitled/logic";
 import type { Inbox } from "@untitled/types";
 import { useTasks } from "../../features/tasks/queries";
+import { useCalendarEvents } from "../../features/calendar/queries";
+import { qk } from "../../lib/query/keys";
 import { publicPath } from "../../lib/hosts";
 import { tokenColor } from "../../lib/cssVar";
 
@@ -12,9 +15,12 @@ import { tokenColor } from "../../lib/cssVar";
  *  - Reports the page's colours and top-bar height, so the window's title bar and buttons follow the person's scheme and accent.
  *  - Moves to the page a menu item, shortcut or `naazhi://` link asks for, without reloading.
  */
+const REPLAN_MS = 5 * 60_000;
+
 export default function DesktopBridge() {
   const router = useRouter();
   const { tasks } = useTasks();
+  const { events } = useCalendarEvents();
 
   // Messages that reach the inbox while the app is open (a shared-journal invitation, a note from the team) also show as system
   // notifications. What is already there when the app opens is not announced again. A tap opens the page that can act on it: an
@@ -51,18 +57,38 @@ export default function DesktopBridge() {
     };
   }, []);
 
-  // To-dos with a reminder time become system notifications in the desktop app (shown at that time, even with the window closed).
+  // System notifications in the desktop app, even with the window closed: the morning summary of what is due, and every to-do reminder
+  // time and event 10 minutes before and on the time (the same plan the phone makes). Re-planned every few minutes, which also picks
+  // up what was added on the phone.
+  const qc = useQueryClient();
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    if (!window.naazhiDesktop) return;
+    const id = window.setInterval(() => {
+      void qc.invalidateQueries({ queryKey: qk.tasks.list });
+      void qc.invalidateQueries({ queryKey: qk.calendar.events });
+      setTick((t) => t + 1);
+    }, REPLAN_MS);
+    return () => window.clearInterval(id);
+  }, [qc]);
   useEffect(() => {
     const desktop = window.naazhiDesktop;
     if (!desktop) return;
-    const now = Date.now();
+    const plan = planReminders({
+      now: Date.now(),
+      tasks,
+      entryDates: [],
+      events,
+      on: { tasks: true, journal: false, events: true },
+      hours: REMINDER_HOURS,
+      days: 7,
+      leadMinutes: REMINDER_LEAD_MINUTES,
+      max: 200,
+    });
     desktop.setReminders(
-      tasks.flatMap((t) => {
-        const at = t.done || t.cancelled || t.archived ? null : remindAt(t);
-        return at !== null && at > now ? [{ id: t.id, at, title: t.title, body: "Reminder for your to-do", path: "/dashboard/todo" }] : [];
-      }),
+      plan.map((r) => ({ id: `${r.kind}:${r.title}`.slice(0, 100), at: r.at, title: r.title, body: r.body, path: r.kind === "event" ? "/dashboard/calendar" : "/dashboard/todo" })),
     );
-  }, [tasks]);
+  }, [tasks, events, tick]);
 
   useEffect(() => {
     const desktop = window.naazhiDesktop;

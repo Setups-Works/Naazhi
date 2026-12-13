@@ -6,6 +6,7 @@ import { FILES_BUCKET } from "@/features/attachments/useSignedUrls";
 import { mobileEnv } from "@/config/env";
 import { authClient } from "@/lib/auth-client";
 import { createUploadId } from "@/lib/uploadId";
+import { reportApi } from "@untitled/api-client";
 
 /** Upload a journal attachment into the same private owner/entry folder used by the web journal. */
 export async function uploadJournalFile(userId: string, entryId: string, file: PendingFile): Promise<Attachment> {
@@ -23,6 +24,7 @@ export async function putFile(path: string, file: PendingFile): Promise<Attachme
     credentials: "omit",
     body,
   });
+  reportApi("PUT", "/api/v1/storage/o/", res);
   if (!res.ok) {
     const json = (await res.json().catch(() => ({}))) as { error?: string };
     throw new Error(json.error ?? `Couldn’t upload ${file.name}.`);

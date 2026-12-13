@@ -1,3 +1,4 @@
+import { reportApi } from "@untitled/api-client";
 import { fetch as streamingFetch } from "expo/fetch";
 
 import { mobileEnv } from "@/config/env";
@@ -13,7 +14,7 @@ export async function streamReply(opts: {
   provider: string;
   signal: AbortSignal;
   onText: (text: string) => void;
-}): Promise<string | null> {
+}): Promise<{ message: string; code?: string } | null> {
   const cookie = await authClient?.getCookie();
   const res = await streamingFetch(`${mobileEnv.apiBaseUrl}/api/v1/ai/chat`, {
     method: "POST",
@@ -22,10 +23,11 @@ export async function streamReply(opts: {
     body: JSON.stringify({ chatId: opts.chatId, provider: opts.provider, localDate: isoDate() }),
     signal: opts.signal,
   });
+  reportApi("POST", "/api/v1/ai/chat", res);
   if (!res.ok || !res.body) {
     if (res.status === 401) await discardLocalSession();
-    const j = (await res.json().catch(() => ({}))) as { error?: string };
-    return j.error ?? "The AI couldn’t reply. Your message was saved.";
+    const j = (await res.json().catch(() => ({}))) as { error?: string; code?: string };
+    return { message: j.error ?? "The AI couldn’t reply. Your message was saved.", code: j.code };
   }
   const reader = res.body.getReader();
   const decoder = new TextDecoder();

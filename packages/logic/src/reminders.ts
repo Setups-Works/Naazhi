@@ -1,4 +1,4 @@
-import { remindAt } from "./tasks";
+import { clockLabel, remindAt } from "./tasks";
 import { journalStreak } from "./widgets";
 
 /**
@@ -7,7 +7,13 @@ import { journalStreak } from "./widgets";
  */
 
 export type ReminderKind = "tasks" | "journal" | "event";
-export type Reminder = { kind: ReminderKind; at: number; title: string; body: string; url: string };
+/** `urgent` marks a reminder for a set time (shown prominently); the morning summary and journal nudge are quiet. */
+export type Reminder = { kind: ReminderKind; at: number; title: string; body: string; url: string; urgent?: boolean };
+
+/** Anything with a set time is announced this long before it, and again on the time. */
+export const REMINDER_LEAD_MINUTES = 10;
+/** When the daily to-do summary and the journal nudge arrive, on the device's own clock. */
+export const REMINDER_HOURS = { tasks: 8, journal: 21 } as const;
 
 type PlanTask = {
   title: string;
@@ -46,12 +52,20 @@ export function planReminders(i: ReminderInput): Reminder[] {
   const todayIso = dayOf(new Date(i.now));
   const open = i.tasks.filter((t) => !t.done && !t.cancelled && !t.archived && t.due_date);
 
-  // A to-do with its own reminder time is reminded at exactly that time, by name.
+  const lead = i.leadMinutes * 60_000;
+  /** The alert ahead of a set time (when there is still time for it) and the one on the time. */
+  const timed = (kind: ReminderKind, at: number, title: string, url: string, soon: string, due: string) => {
+    if (lead > 0 && at - lead > i.now) out.push({ kind, at: at - lead, title, body: soon, url, urgent: true });
+    out.push({ kind, at, title, body: due, url, urgent: true });
+  };
+
+  // A to-do with its own reminder time is reminded by name, ahead of that time and on it.
   if (i.on.tasks) {
     const horizon = i.now + i.days * 86_400_000;
     for (const t of open) {
       const at = remindAt(t);
-      if (at !== null && at > i.now && at <= horizon) out.push({ kind: "tasks", at, title: t.title, body: "Reminder for your to-do", url: "/todo" });
+      if (at !== null && at > i.now && at <= horizon)
+        timed("tasks", at, t.title, "/todo", `Due in ${i.leadMinutes} minutes, at ${clockLabel(t.remind_time!)}`, `Due now · ${clockLabel(t.remind_time!)}`);
     }
   }
 
@@ -101,15 +115,7 @@ export function planReminders(i: ReminderInput): Reminder[] {
         const at = new Date(start).setHours(i.hours.tasks, 0, 0, 0);
         if (at > i.now) out.push({ kind: "event", at, title: ev.title, body: "All day today", url: "/workspace" });
       } else {
-        const at = start - i.leadMinutes * 60_000;
-        if (at > i.now)
-          out.push({
-            kind: "event",
-            at,
-            title: ev.title,
-            body: `Starts in ${i.leadMinutes} minutes`,
-            url: "/workspace",
-          });
+        timed("event", start, ev.title, "/workspace", `Starts in ${i.leadMinutes} minutes`, "Starting now");
       }
     }
   }

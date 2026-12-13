@@ -4,6 +4,8 @@
 
 **Data flow:** `BillingPanel.tsx → queries.ts → packages/api-client/src/billing.ts → /api/v1/billing/* → services/billing → repositories/billing.repository.ts`. Every change answers with the fresh `MyBilling`, which `queries.ts` writes into the cache (`qk.billing.me`).
 
+**Plan card in chat:** `AiPlanPrompt.tsx` (web: full chat and widget; app: the twin in `apps/mobile/src/features/billing`) shows the Subscription and Bring your own key plans when `/api/v1/ai/chat` refuses with `code: "no_plan"` (`NO_PLAN_CODE`).
+
 **Rules**
 
 - Full design, rules and security notes: `docs/BILLING.md`. Read it before changing behaviour.

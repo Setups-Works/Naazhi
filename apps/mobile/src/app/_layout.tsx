@@ -2,7 +2,7 @@ import { useAcquisitionSync } from "@/features/acquisition/useAcquisitionSync";
 import { useAnalyticsSync } from "@/features/analytics/useAnalyticsSync";
 import { useReviewSessions } from "@/features/review/reviewPrompt";
 import { useBilling } from "@/features/billing/queries";
-import { useNotificationSync } from "@/features/notifications";
+import { EnablePrompt, useNotificationSync } from "@/features/notifications";
 import { useWidgetSync } from "@/features/widgets";
 import { Geist_400Regular, Geist_500Medium, Geist_600SemiBold } from "@expo-google-fonts/geist";
 import { InstrumentSerif_400Regular, InstrumentSerif_400Regular_Italic } from "@expo-google-fonts/instrument-serif";
@@ -186,6 +186,7 @@ function Routes({ fresh }: { fresh: boolean }) {
       <View style={styles.flex}>
         <SidebarWidthProvider value={sbWidth}>{stack}</SidebarWidthProvider>
       </View>
+      {user && signedIn && !needsSetup ? <EnablePrompt userId={user.id} /> : null}
     </View>
   );
 }

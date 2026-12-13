@@ -1,5 +1,5 @@
 import { makeFrom, type Result, type Spec } from "./builder";
-import { createApiClient } from "@untitled/api-client";
+import { createApiClient, reportApi } from "@untitled/api-client";
 
 const transport = createApiClient({ baseUrl: "", credentials: "same-origin" });
 
@@ -38,6 +38,7 @@ function bucket(name: string) {
           headers: { "content-type": opts?.contentType || file.type || "application/octet-stream" },
           body: file,
         });
+        reportApi("PUT", `/api/v1/storage/o/${name}/`, res);
         if (res.ok) return { error: null };
         const j = (await res.json().catch(() => ({}))) as { error?: string };
         return { error: { message: j.error ?? "Upload failed." } };

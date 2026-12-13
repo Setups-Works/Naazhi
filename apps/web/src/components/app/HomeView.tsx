@@ -41,6 +41,7 @@ import { recentItems, type RecentKind } from "../../features/home/recent";
 import TaskRow from "./TaskRow";
 import InsightsCard from "./InsightsCard";
 import HomeTip from "./HomeTip";
+import TrialBanner from "../../features/billing/TrialBanner";
 
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -485,6 +486,7 @@ export default function HomeView({ name }: { name: string }) {
 
   return (
     <div className="mx-auto w-full max-w-[1080px] pb-16 max-[700px]:pb-24">
+      <TrialBanner />
       <header className="mt-4 mb-1 max-[700px]:mt-1">
         <p className="m-0 flex items-center gap-2 text-[14px] text-fg-subtle">
           {greeting()}, {first}

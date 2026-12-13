@@ -57,6 +57,9 @@ import ConnectAiDialog from "./ConnectAiDialog";
 import { parseChatAction, parseChatActions } from "../../../lib/chat-actions";
 import { isoDate } from "../../../lib/dates";
 import { useCtxActions } from "../../../lib/context-actions";
+import AiPlanPrompt from "../../../features/billing/AiPlanPrompt";
+import { NO_PLAN_CODE } from "@untitled/logic/billing";
+import { reportApi } from "@untitled/api-client";
 
 // Stable empty values so a loading query doesn't create a new array each render.
 const EMPTY_CHATS: Chat[] = [];
@@ -94,6 +97,7 @@ export default function ChatApp({ name }: { name: string }) {
   const [side, setSide] = useState(false);
   const [drawer, setDrawer] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [needsPlan, setNeedsPlan] = useState(false);
   const [copied, setCopied] = useState(false);
   const [sharing, setSharing] = useState<string | null>(null);
   const uid = useRef("");
@@ -266,15 +270,18 @@ export default function ChatApp({ name }: { name: string }) {
   /** Asks the server for the assistant's reply and shows it as it streams in. The server saves the finished reply. */
   async function reply(id: string) {
     setStreaming({ chatId: id, text: "" });
+    setNeedsPlan(false);
     try {
       const res = await fetch("/api/v1/ai/chat", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ chatId: id, provider, localDate: isoDate() }),
       });
+      reportApi("POST", "/api/v1/ai/chat", res);
       if (!res.ok || !res.body) {
-        const j = (await res.json().catch(() => ({}))) as { error?: string };
-        setErr(j.error ?? "The AI couldn’t reply. Your message was saved.");
+        const j = (await res.json().catch(() => ({}))) as { error?: string; code?: string };
+        if (j.code === NO_PLAN_CODE) setNeedsPlan(true);
+        else setErr(j.error ?? "The AI couldn’t reply. Your message was saved.");
         return;
       }
       const reader = res.body.getReader();
@@ -644,6 +651,7 @@ export default function ChatApp({ name }: { name: string }) {
                   </button>
                 </ChatSystemMessage>
               )}
+              {needsPlan && <AiPlanPrompt />}
               <Composer
                 key={activeId ?? "new"}
                 draftKey={`chat:${activeId ?? "new"}`}

@@ -22,6 +22,25 @@ export type Release = {
  */
 export const RELEASES: Release[] = [
   {
+    date: "2026-12-13",
+    title: "Timed reminders, and easier ways to start with AI",
+    summary: "To-dos and events now alert you 10 minutes before and on the time, the app helps you turn notifications on, and Chat and Home show how to get AI.",
+    tone: "blue",
+    appVersion: "v9.5.0",
+    changes: [
+      { kind: "new", platform: "web", text: "Without a plan, chat now offers a subscription or your own API key right where you asked." },
+      { kind: "new", platform: "app", text: "Without a plan, chat now offers a subscription or your own API key right where you asked." },
+      { kind: "new", platform: "web", text: "Home shows a small free trial offer until you choose a plan." },
+      { kind: "new", platform: "app", text: "Home shows a small free trial offer until you choose a plan." },
+      { kind: "new", platform: "web", text: "The sidebar has a Get button with a Google Play QR code, and emails you the link." },
+      { kind: "new", platform: "desktop", text: "The Mac and Windows apps have the same plan offers and the same Get button for your phone." },
+      { kind: "new", platform: "app", text: "To-dos with a time and calendar events now notify you 10 minutes before and on the time." },
+      { kind: "new", platform: "desktop", text: "To-dos with a time and calendar events now notify you 10 minutes before and on the time." },
+      { kind: "new", platform: "app", text: "If notifications are off, the app now asks you to turn them on." },
+      { kind: "new", platform: "web", text: "Type “call mum at 4pm” in quick add, or ask chat to remind you at a time, and the reminder is set." },
+    ],
+  },
+  {
     date: "2026-12-07",
     title: "Naazhi is now open source",
     summary: "The code for Naazhi is now free software under the GNU AGPL-3.0, so you can read it, change it and run it yourself.",

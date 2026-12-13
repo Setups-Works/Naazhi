@@ -284,6 +284,12 @@ export function nextDue(due: string, rule: string, after = isoDate()): string {
 /** Times a to-do reminder can be set to, every 15 minutes ("HH:MM", the person's own clock). */
 export const REMINDER_TIMES: string[] = Array.from({ length: 96 }, (_, i) => `${String(Math.floor(i / 4)).padStart(2, "0")}:${String((i % 4) * 15).padStart(2, "0")}`);
 
+/** The picker's times, plus the one already set if it falls between them (one asked for in chat, say 5:05). */
+export const reminderTimes = (current?: string | null): string[] => {
+  const set = clockOf(current);
+  return set && !REMINDER_TIMES.includes(set) ? [...REMINDER_TIMES, set].sort() : REMINDER_TIMES;
+};
+
 /** "HH:MM" or "HH:MM:SS" as "9:30 AM". */
 export function clockLabel(time: string): string {
   const [h, m] = time.split(":").map(Number);

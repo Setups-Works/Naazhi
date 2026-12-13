@@ -1,8 +1,8 @@
-import { planReminders, type Reminder } from "@untitled/logic";
+import { planReminders, REMINDER_HOURS, REMINDER_LEAD_MINUTES, type Reminder } from "@untitled/logic";
 import type { CalendarEvent, JournalEntry, ListResponse, Task } from "@untitled/types";
 import * as Notifications from "expo-notifications";
 
-import { CHANNEL, EVENT_LEAD_MINUTES, MAX_SCHEDULED, PLAN_DAYS, REMINDER_HOURS } from "./constants";
+import { CHANNEL, MAX_SCHEDULED, PLAN_DAYS } from "./constants";
 import type { NotificationPrefs } from "./prefs";
 import { dbQuery } from "@/features/chat/db";
 import { api } from "@/lib/api";
@@ -30,8 +30,8 @@ async function load() {
 
 async function schedule(r: Reminder) {
   await Notifications.scheduleNotificationAsync({
-    content: { title: r.title, body: r.body, data: { url: r.url } },
-    trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: r.at, channelId: CHANNEL.reminders },
+    content: { title: r.title, body: r.body, data: { url: r.url }, sound: r.urgent ? "default" : undefined },
+    trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: r.at, channelId: r.urgent ? CHANNEL.alerts : CHANNEL.reminders },
   });
 }
 
@@ -55,7 +55,7 @@ export async function replanReminders(prefs: NotificationPrefs): Promise<void> {
     on: { tasks: prefs.tasks, journal: prefs.journal, events: prefs.events },
     hours: REMINDER_HOURS,
     days: PLAN_DAYS,
-    leadMinutes: EVENT_LEAD_MINUTES,
+    leadMinutes: REMINDER_LEAD_MINUTES,
     max: MAX_SCHEDULED,
   });
   await Notifications.cancelAllScheduledNotificationsAsync();

@@ -26,9 +26,16 @@ describe("planReminders", () => {
     expect(tasks[1]!.body).toBe("Pay rent, Call mum"); // both are still open (and overdue) on the 12th
   });
 
+  it("reminds 10 minutes before and on the time, and only on the time when the earlier alert has passed", () => {
+    const at = (remind_time: string) => planReminders({ ...base, leadMinutes: 10, tasks: [task("Call", "2026-11-10", { remind_time })] }).filter((x) => x.title === "Call");
+    expect(at("14:30").map((x) => x.at)).toEqual([new Date(2026, 10, 10, 14, 20).getTime(), new Date(2026, 10, 10, 14, 30).getTime()]);
+    expect(at("14:30").map((x) => x.body)).toEqual(["Due in 10 minutes, at 2:30 PM", "Due now · 2:30 PM"]);
+    expect(at("10:05").map((x) => x.body)).toEqual(["Due now · 10:05 AM"]);
+  });
+
   it("reminds at the exact time set on a to-do, by name", () => {
     const r = planReminders({ ...base, tasks: [task("Call the bank", "2026-11-10", { remind_time: "14:30:00" })] });
-    const own = r.find((x) => x.title === "Call the bank");
+    const own = r.filter((x) => x.title === "Call the bank").at(-1);
     expect(own?.at).toBe(new Date(2026, 10, 10, 14, 30).getTime());
     expect(own?.kind).toBe("tasks");
   });
@@ -58,8 +65,7 @@ describe("planReminders", () => {
       { id: "b", title: "Old", start_at: new Date(2026, 10, 10, 9, 0).toISOString(), all_day: false },
     ];
     const r = planReminders({ ...base, events }).filter((x) => x.kind === "event");
-    expect(r).toHaveLength(1);
-    expect(r[0]!.at).toBe(new Date(2026, 10, 10, 14, 45).getTime());
+    expect(r.map((x) => x.at)).toEqual([new Date(2026, 10, 10, 14, 45).getTime(), new Date(2026, 10, 10, 15, 0).getTime()]);
   });
 
   it("respects the switches and the maximum", () => {

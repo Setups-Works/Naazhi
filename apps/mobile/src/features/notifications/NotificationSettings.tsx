@@ -12,9 +12,9 @@ import { Palette, Space, themedStyles } from "@/constants/theme";
 import { useAppState } from "@/providers/AppState";
 
 const SWITCHES: { key: "tasks" | "journal" | "events"; title: string; hint: string }[] = [
-  { key: "tasks", title: "To-dos", hint: "A morning summary of what is due" },
+  { key: "tasks", title: "To-dos", hint: "A morning summary, plus alerts 10 minutes before and on a set time" },
   { key: "journal", title: "Journal", hint: "An evening nudge to write, and your streak" },
-  { key: "events", title: "Events", hint: "A reminder shortly before an event starts" },
+  { key: "events", title: "Events", hint: "10 minutes before and when it starts" },
 ];
 
 /** What this phone should notify you about. Lives in Settings; the Notifications screen is only the inbox. */

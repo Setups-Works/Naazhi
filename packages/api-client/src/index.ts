@@ -24,6 +24,23 @@ function errorMessage(body: unknown, fallback: string) {
   return fallback;
 }
 
+type ApiListener = (call: { method: string; path: string; body?: unknown; ok: boolean; status: number }) => void;
+let listener: ApiListener | null = null;
+
+/** The signed-in shell registers analytics here (and clears it on the way out), so nothing is counted on public pages. */
+export const setApiListener = (next: ApiListener | null) => {
+  listener = next;
+};
+
+/** Also called by the few requests that don't go through this transport (streamed replies, file uploads). */
+export const reportApi = (method: string, path: string, res: { ok: boolean; status: number }, body?: unknown) => {
+  try {
+    listener?.({ method, path, body, ok: res.ok, status: res.status });
+  } catch {
+    /* counting must never break a request */
+  }
+};
+
 /** Platform-independent JSON transport for the web and Expo clients. Callers provide their own auth headers. */
 export function createApiClient(options: ApiClientOptions) {
   const fetcher = options.fetcher ?? globalThis.fetch;
@@ -45,6 +62,7 @@ export function createApiClient(options: ApiClientOptions) {
           headers,
         });
         const body: unknown = await response.json().catch(() => undefined);
+        reportApi(init.method ?? "GET", path, response, init.body);
         if (!response.ok) {
           return {
             ok: false,

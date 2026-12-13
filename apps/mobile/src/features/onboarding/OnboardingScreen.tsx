@@ -27,6 +27,11 @@ export function OnboardingScreen() {
     await writeDeviceChoice(granted);
     setAllowed(granted);
   }
+  /** The last step asks for notifications straight away; the button there stays for anyone who says no and changes their mind. */
+  function next() {
+    if (step + 1 === STEPS.length - 1 && !allowed) void allowNotifications();
+    setStep(step + 1);
+  }
   async function finish(to: "/signup" | "/login") {
     await completeOnboarding();
     router.replace(to);
@@ -104,7 +109,7 @@ export function OnboardingScreen() {
         <View style={styles.actions}>
           {step < STEPS.length - 1 ? (
             <>
-              <Button title="Continue" icon="arrow-right" onPress={() => setStep(step + 1)} />
+              <Button title="Continue" icon="arrow-right" onPress={next} />
               {step > 0 ? <Button title="Back" kind="ghost" onPress={() => setStep(step - 1)} /> : null}
             </>
           ) : (

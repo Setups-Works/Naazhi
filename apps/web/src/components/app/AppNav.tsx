@@ -39,6 +39,7 @@ import { clearDrafts } from "../../lib/drafts";
 import { useSwipeNav } from "../../hooks/useSwipeNav";
 import { internalPath, publicPath } from "../../lib/hosts";
 import { BrandMark } from "../BrandMark";
+import GetAppCard from "../../features/getApp/GetAppCard";
 import { VIEW_TITLES, isView, isOpen } from "../../lib/tasks";
 import { useTasks } from "../../features/tasks/queries";
 import { useBilling } from "../../features/billing/queries";
@@ -388,6 +389,7 @@ export default function AppNav({
         </div>
 
         <div className="sb-foot" ref={box} style={settingsTab ? { display: "none" } : undefined}>
+          <GetAppCard />
           {/* One compact row, as in the reference: theme and settings on the left, the plan and your picture (account menu) on the right. */}
           <div className="sb-foot-row">
             <button type="button" className="ap-icon" aria-label={dark ? "Switch to light theme" : "Switch to dark theme"} title={dark ? "Switch to light" : "Switch to dark"} onClick={toggleTheme}>

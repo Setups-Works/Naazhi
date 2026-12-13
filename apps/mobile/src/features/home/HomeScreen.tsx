@@ -31,6 +31,7 @@ import { HomePanel, PanelEmpty } from "./HomePanel";
 import { HomeNotices } from "./HomeNotices";
 import { PersonalityInsightsCard } from "./PersonalityInsightsCard";
 import { useBilling } from "@/features/billing/queries";
+import { TrialBanner } from "@/features/billing/TrialBanner";
 import { HOME_COLUMNS, useHomeOrder } from "./useHomeOrder";
 import { useLayout } from "@/lib/layout";
 
@@ -297,14 +298,8 @@ export function HomeScreen() {
         </View>
       </Card>
     ),
-    // Only until a plan is chosen; after that the card disappears and the section is skipped.
-    plans:
-      billingQ.data && !billingQ.data.plan ? (
-        <Card onPress={() => router.push("/pricing")} accessibilityLabel="Choose a plan">
-          <AppText variant="bodyStrong">Choose how you pay for AI</AppText>
-          <AppText variant="small" color={Palette.fgMuted}>A subscription, pay as you go, or your own key. See the plans and prices.</AppText>
-        </Card>
-      ) : null,
+    // Only until a plan is chosen; after that the banner disappears and the section is skipped.
+    plans: billingQ.data && !billingQ.data.plan ? <TrialBanner /> : null,
     today: (handle: ReactNode) => (
       <Card style={styles.todayCard} accessibilityLabel="Today">
         <View style={styles.todayHead}>

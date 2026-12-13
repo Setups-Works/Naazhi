@@ -67,6 +67,7 @@ export function usePlanPicker(billing: MyBilling | undefined, onError: (m: strin
     setPaying(true);
     try {
       const s = await api.checkout(plan.id);
+      void track("checkout_open", { plan: plan.id });
       await loadCheckout();
       if (!window.Razorpay) throw new Error("checkout script");
       const rz = new window.Razorpay({
@@ -80,12 +81,18 @@ export function usePlanPicker(billing: MyBilling | undefined, onError: (m: strin
             .confirm({ paymentId: r.razorpay_payment_id, subscriptionId: r.razorpay_subscription_id, signature: r.razorpay_signature })
             .then((data) => {
               qc.setQueryData(qk.billing.me, data);
+              void track("checkout_done", { plan: plan.id });
               void qc.invalidateQueries({ queryKey: qk.billing.invoices });
             })
             .catch((e: unknown) => onError(restMessage(e, "Your payment went through but we couldn’t confirm it yet. It will appear shortly; contact us if it doesn’t.")))
             .finally(() => setPaying(false));
         },
-        modal: { ondismiss: () => setPaying(false) },
+        modal: {
+          ondismiss: () => {
+            void track("checkout_closed", { plan: plan.id });
+            setPaying(false);
+          },
+        },
       });
       rz.on("payment.failed", () => onError("That payment didn’t go through. You haven’t been charged. Try again or use another method."));
       rz.open();

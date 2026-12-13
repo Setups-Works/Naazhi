@@ -1,6 +1,7 @@
 "use client";
 import { track } from "../../lib/analytics";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { reportApi } from "@untitled/api-client";
 
 export type NoteAiAction = "improve" | "fix" | "shorter" | "longer" | "summarize" | "actions" | "continue" | "custom";
 
@@ -41,6 +42,7 @@ export function useNoteAi(provider: string) {
           body: JSON.stringify({ action, text, instruction, provider: provider === "none" ? undefined : provider }),
           signal: c.signal,
         });
+        reportApi("POST", "/api/v1/ai/note", res);
         if (!res.ok || !res.body) {
           const j = (await res.json().catch(() => ({}))) as { error?: string };
           setResult(null);

@@ -9,6 +9,10 @@
       "types": "./src/index.ts",
       "default": "./src/index.ts"
     },
+    "./actionEvent": {
+      "types": "./src/actionEvent.ts",
+      "default": "./src/actionEvent.ts"
+    },
     "./acquisition": {
       "types": "./src/acquisition.ts",
       "default": "./src/acquisition.ts"

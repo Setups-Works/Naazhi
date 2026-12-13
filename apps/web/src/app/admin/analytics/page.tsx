@@ -57,7 +57,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ d
 
       <div className="grid gap-4 md:grid-cols-2">
         <Card title="Active people" note={`People who signed in each day, ${period}.`}>
-          <DayChart label="Active people per day" series={[a.activeUsers]} />
+          <DayChart label="Active people per day" series={[a.activeUsers]} headline="average" />
         </Card>
         <Card title="New sign-ups" note={`Accounts created each day, ${period}.`}>
           <DayChart label="New sign-ups per day" series={[a.signups]} />

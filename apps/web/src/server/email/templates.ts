@@ -47,6 +47,15 @@ export const templates = {
     action: { label: "Download Naazhi", url: p.url },
     reason: "You received this because you asked for the link in the Naazhi app.",
   }),
+  /** "Get" on the web sidebar card: the Google Play link, sent to the person's own address. */
+  playLink: (p: { url: string }): EmailContent => ({
+    subject: "Get Naazhi on your phone",
+    preheader: "Your Google Play link.",
+    heading: "Get Naazhi on your phone",
+    paragraphs: ["Open this email on your Android phone and press the button to install Naazhi from Google Play.", "Sign in with the same account and your workspace is there."],
+    action: { label: "Open Google Play", url: p.url },
+    reason: "You received this because you asked for the link in Naazhi.",
+  }),
   confirmEmail: (p: { name?: string | null; url: string }): EmailContent => ({
     subject: "Confirm your email",
     preheader: "One tap to activate your account.",
@@ -156,6 +165,7 @@ export const SAMPLES: { id: string; label: string; content: EmailContent }[] = [
   { id: "confirmEmail", label: "Confirm email", content: templates.confirmEmail({ name: "Asha", url: "https://naazhi.app/verify?token=example" }) },
   { id: "welcome", label: "Welcome", content: templates.welcome({ name: "Asha", url: "https://naazhi.app/dashboard" }) },
   { id: "desktopLink", label: "Desktop download link", content: templates.desktopLink({ platform: "windows", url: "https://github.com/example/releases/download/v1/naazhi-1-win-x64.exe", altUrl: "https://github.com/example/releases/download/v1/naazhi-1-win-arm64.exe", releasesUrl: "https://github.com/example/releases" }) },
+  { id: "playLink", label: "Google Play link", content: templates.playLink({ url: "https://play.google.com/store/apps/details?id=example" }) },
   { id: "resetPassword", label: "Reset password", content: templates.resetPassword({ url: "https://naazhi.app/reset-password?token=example" }) },
   { id: "resetCode", label: "Reset code", content: templates.resetCode({ code: "482913" }) },
   { id: "changeEmail", label: "Email change", content: templates.changeEmail({ newEmail: "asha@example.com", url: "https://naazhi.app/approve?token=example" }) },

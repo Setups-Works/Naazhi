@@ -1,4 +1,4 @@
-import { clockLabel, clockOf, dayLabel, emptyDraft, firstDue, PRIORITIES, recurrenceChoices, recurrenceLabel, REMINDER_TIMES, type Draft } from "@untitled/logic";
+import { clockLabel, clockOf, dayLabel, emptyDraft, firstDue, PRIORITIES, recurrenceChoices, recurrenceLabel, reminderTimes, type Draft } from "@untitled/logic";
 import type { Task, TaskList } from "@untitled/types";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
@@ -207,7 +207,7 @@ function Form({
         <PickerField
           label="Remind me"
           value={d.remind_time ?? ""}
-          options={[{ value: "", label: "No reminder" }, ...REMINDER_TIMES.map((t) => ({ value: t, label: clockLabel(t) }))]}
+          options={[{ value: "", label: "No reminder" }, ...reminderTimes(d.remind_time).map((t) => ({ value: t, label: clockLabel(t) }))]}
           onChange={(v) => set({ remind_time: v || null })}
         />
       ) : null}

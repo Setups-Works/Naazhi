@@ -2,6 +2,9 @@ import type { BillingPlan, MyBilling } from "@untitled/types";
 import type { Currency } from "./countries";
 
 /** AI providers a person can bring their own key for. Fixed on purpose: the server only ever calls these addresses. */
+/** Sent with a refused AI request when the person has no plan, so the chat can offer the plans instead of a bare error. */
+export const NO_PLAN_CODE = "no_plan";
+
 export const BYO_PROVIDERS = [
   { id: "openai", keyUrl: "https://platform.openai.com/api-keys", label: "OpenAI", baseUrl: "https://api.openai.com/v1", model: "gpt-4o-mini" },
   { id: "groq", keyUrl: "https://console.groq.com/keys", label: "Groq", baseUrl: "https://api.groq.com/openai/v1", model: "llama-3.3-70b-versatile" },

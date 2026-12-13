@@ -40,6 +40,9 @@ import Composer from "./chat/Composer";
 import ShareDialog from "./chat/ShareDialog";
 import { internalPath } from "../../lib/hosts";
 import { ChatLayout, ChatMessage, ChatMessageBubble, ChatMessageList, ChatMessageMetadata, ChatSystemMessage, ChatTokenizedText, ChatToolCalls } from "./chat/kit";
+import AiPlanPrompt from "../../features/billing/AiPlanPrompt";
+import { NO_PLAN_CODE } from "@untitled/logic/billing";
+import { reportApi } from "@untitled/api-client";
 
 const CHAT_KEY = "up_widget_chat";
 const MSG_COLS = "id,role,body,created_at,attachments";
@@ -81,6 +84,7 @@ export default function ChatWidget() {
   const [streaming, setStreaming] = useState<{ chatId: string; text: string } | null>(null);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
+  const [needsPlan, setNeedsPlan] = useState(false);
   const [copied, setCopied] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [urls, setUrls] = useState<Record<string, string>>({});
@@ -174,15 +178,18 @@ export default function ChatWidget() {
 
   async function reply(id: string) {
     setStreaming({ chatId: id, text: "" });
+    setNeedsPlan(false);
     try {
       const res = await fetch("/api/v1/ai/chat", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ chatId: id, provider, localDate: isoDate() }),
       });
+      reportApi("POST", "/api/v1/ai/chat", res);
       if (!res.ok || !res.body) {
-        const j = (await res.json().catch(() => ({}))) as { error?: string };
-        setErr(j.error ?? "The AI couldn’t reply. Your message was saved.");
+        const j = (await res.json().catch(() => ({}))) as { error?: string; code?: string };
+        if (j.code === NO_PLAN_CODE) setNeedsPlan(true);
+        else setErr(j.error ?? "The AI couldn’t reply. Your message was saved.");
         return;
       }
       const reader = res.body.getReader();
@@ -457,6 +464,7 @@ export default function ChatWidget() {
                 {noAi && (
                   <ChatSystemMessage icon={<FA icon={faTriangleExclamation} />}>No AI is selected, so replies aren’t generated.</ChatSystemMessage>
                 )}
+                {needsPlan && <AiPlanPrompt />}
                 <Composer
                   key={chatId ?? "new"}
                   draftKey={`widget:${chatId ?? "new"}`}

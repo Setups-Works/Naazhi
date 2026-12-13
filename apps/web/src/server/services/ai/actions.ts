@@ -96,6 +96,7 @@ async function change(db: Db, a: ChangeAction, targetId: string | undefined): Pr
     if (text !== undefined) set.description = text;
     if (a.due_date !== undefined) set.due_date = a.due_date;
     if (a.recurrence !== undefined) set.recurrence = a.recurrence;
+    if (a.remind_time !== undefined) set.remind_time = a.remind_time;
     if (a.done !== undefined) Object.assign(set, { done: a.done, done_at: a.done ? new Date().toISOString() : null });
     // A repeating to-do needs a date (a database rule), so one asked for without any date starts today.
     if (a.recurrence && a.due_date === undefined) {
@@ -151,6 +152,8 @@ async function create(userId: string, db: Db, action: ChatAction, links: Links, 
     description: action.description,
     due_date: draftDue(action.due_date, recurrence),
     recurrence,
+    // Only kept with a day to remind on.
+    remind_time: draftDue(action.due_date, recurrence) ? (action.remind_time ?? null) : null,
   });
   return { kind: "task", id: t.id, path: itemPath("task", t.id) };
 }

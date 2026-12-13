@@ -1,9 +1,10 @@
+import { requestReplan } from "@/features/notifications/useNotificationSync";
 import { openWeb } from "@/lib/webSheet";
 import { useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { Pressable, View } from "react-native";
-import { recurrenceLabel } from "@untitled/logic";
+import { recurrenceLabel, clockLabel } from "@untitled/logic";
 import { eventTimeLabel, stripRefs, type ChatAction, type ChatProposal, type ShowItem } from "@untitled/validation";
 
 import { ShownItems } from "../shown/ShownItems";
@@ -67,6 +68,7 @@ function look(a: ChatAction): { title: string; preview: string } {
       const lines = [
         a.title !== undefined && `Title → ${a.title}`,
         a.due_date !== undefined && `Due → ${a.due_date ? dateLabel(a.due_date) : "no date"}`,
+        a.remind_time !== undefined && `Reminder → ${a.remind_time ? clockLabel(a.remind_time) : "off"}`,
         a.recurrence !== undefined && `Repeats → ${a.recurrence ? recurrenceLabel(a.recurrence) : "no"}`,
         a.done !== undefined && (a.done ? "Mark as done" : "Mark as not done"),
         a.text !== undefined && `${a.append ? "Add" : "New text"}: ${a.text}`,
@@ -160,6 +162,8 @@ function Drafts({ proposals, messageId, chatId }: { proposals: ChatProposal[]; m
     setError("");
     try {
       await api.post("/api/v1/ai/actions", { messageId, which, ...(targetId ? { targetId } : {}) });
+      // A new or changed to-do may carry a reminder time: plan the phone's reminders again.
+      requestReplan();
       await Promise.all([
         qc.invalidateQueries({ queryKey: ["chat-messages", chatId] }),
         qc.invalidateQueries({ queryKey: qk.notes }),
@@ -198,7 +202,7 @@ function Drafts({ proposals, messageId, chatId }: { proposals: ChatProposal[]; m
             {preview ? <Markdown text={preview.length > 600 ? `${preview.slice(0, 600)}…` : preview} color={Palette.fgMuted} /> : null}
             {a.kind === "task" ? (
               <AppText variant="small" color={t.fg}>
-                {a.due_date ? `${a.recurrence ? "Starts" : "Due"} ${dateLabel(a.due_date)}` : "No due date"}
+                {a.due_date ? `${a.recurrence ? "Starts" : "Due"} ${dateLabel(a.due_date)}${a.remind_time ? `, ${clockLabel(a.remind_time)}` : ""}` : "No due date"}
                 {a.recurrence ? `  ·  Repeats ${a.recurrence.replace(/^nth:.*/, "monthly")}` : ""}
               </AppText>
             ) : null}

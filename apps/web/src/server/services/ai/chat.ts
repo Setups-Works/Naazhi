@@ -1,12 +1,12 @@
 import "server-only";
-import { estimateTokens } from "@untitled/logic/billing";
+import { estimateTokens, NO_PLAN_CODE } from "@untitled/logic/billing";
 import { AiProviderError, parseChoice, type AiChunk, type AiMessage, type AiUsage } from "../../providers/ai";
 import { customProvider } from "../../providers/ai/custom";
 import { chatgptProvider } from "../../providers/ai/chatgpt";
 import { parseChatgptChoice, parseOwnChoice } from "@untitled/logic/aiConnections";
 import { chatgptCredentials, keyCredentials } from "./connections.service";
 import { ServiceError } from "../../errors";
-import { aiAccessFor } from "../billing/billing.service";
+import { aiAccessFor, NO_PLAN } from "../billing/billing.service";
 import { redis } from "../../redis";
 import { userDb } from "../../db/builders";
 import { calendarFor } from "../../../lib/dates";
@@ -90,7 +90,7 @@ export function settleBlocks(full: string, previous: string): string {
     : `${tidy.slice(0, open).trimEnd()}\n${rescue(tidy.slice(open))}`.trimEnd();
 }
 
-export type ChatReply = { ok: true; stream: ReadableStream<Uint8Array> } | { ok: false; status: number; error: string };
+export type ChatReply = { ok: true; stream: ReadableStream<Uint8Array> } | { ok: false; status: number; error: string; code?: string };
 
 /** Allows `repliesPerMinute` replies per user per minute. Without Redis there is no limit (the provider's own limits still apply). */
 export async function underRateLimit(userId: string) {
@@ -170,7 +170,7 @@ export async function startChatReply(opts: {
         return { ok: false, status: 400, error: "That model isn’t available." };
     }
   } catch (e) {
-    if (e instanceof ServiceError) return { ok: false, status: e.status, error: e.message };
+    if (e instanceof ServiceError) return { ok: false, status: e.status, error: e.message, ...(e.message === NO_PLAN ? { code: NO_PLAN_CODE } : {}) };
     throw e;
   }
   // The model is bad at calendar arithmetic ("next Tuesday", "the 20th"), so it gets a ready list of the coming dates instead.

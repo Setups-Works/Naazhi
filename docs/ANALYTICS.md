@@ -34,7 +34,9 @@ Firebase project `naazhi-bd05d`. The Firebase console menu maps to code like thi
 
 - Web: `apps/web/src/lib/analytics/index.ts` (`track`, `identify`, `trackPage`), `components/app/AnalyticsProvider.tsx` (in the dashboard layout).
 - Phone: `apps/mobile/src/features/analytics/` (`track`, `identify`, `trackScreen`, `useAnalyticsSync`), `@react-native-firebase/app` plugin wired in `app.config.js`. Needs a new native build (not Expo Go).
-- Events today: `page_view`/screen views, `select_plan`, `top_up` (web), `task_created` (web), `ai_note_action` (web). Add more with `track("snake_case_name", { small: "values" })`.
+- **Every action is counted automatically** (web, desktop, phone). The signed-in shell registers a listener on the shared request layer (`setApiListener` in `packages/api-client`), and `packages/logic/src/actionEvent.ts` names each successful write: database writes as `<table>_<op>` (`notes_insert`, `tasks_update`), API calls as `<area>_<action>` (`billing_checkout`, `ai_chat`, `file_upload`), failures as `action_failed` with the status. Only the route's fixed words are read, never ids or content; the same action counts once per 30 seconds. A new request that bypasses the shared layer calls `reportApi`, and a new folder under `/api/v1` needs its word added to `actionEvent.ts`.
+- Offer funnel: `offer_shown`, `offer_click` (`where`, `choice`), `checkout_open`, `checkout_done`, `checkout_closed`, `get_app_open`, `play_link_emailed`.
+- Other events: `page_view`/screen views, `select_plan`, `top_up` (web), `task_created` (web), `ai_note_action` (web). Add more with `track("snake_case_name", { small: "values" })`.
 
 ## Where people come from (our own database, no third party)
 

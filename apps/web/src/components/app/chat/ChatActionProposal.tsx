@@ -7,6 +7,8 @@ import { faAddressCard, faBookOpen, faCalendarDays, faComments, faEnvelope, faLi
 import { eventTimeLabel, isComposioDraft, stripRefs, type ChatAction, type ChatProposal } from "../../../lib/chat-actions";
 import { qk } from "../../../lib/query/keys";
 import { draftDue, recurrenceLabel } from "../../../lib/tasks";
+import { reportApi } from "@untitled/api-client";
+import { clockLabel } from "@untitled/logic";
 
 const ICON: Record<ChatAction["kind"], IconDefinition> = {
   journal: faBookOpen,
@@ -95,6 +97,7 @@ function look(a: ChatAction): { title: string; preview: string } {
       const lines = [
         a.title !== undefined && `Title → ${a.title}`,
         a.due_date !== undefined && `Due → ${a.due_date ? isoLabel(a.due_date) : "no date"}`,
+        a.remind_time !== undefined && `Reminder → ${a.remind_time ? clockLabel(a.remind_time) : "off"}`,
         a.recurrence !== undefined && `Repeats → ${a.recurrence ? recurrenceLabel(a.recurrence) : "no"}`,
         a.done !== undefined && (a.done ? "Mark as done" : "Mark as not done"),
         a.text !== undefined && `${a.append ? "Add" : "New text"}: ${a.text}`,
@@ -202,6 +205,7 @@ export default function ChatActionProposal({
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ messageId, which, ...(targetId ? { targetId } : {}) }),
       });
+      reportApi("POST", "/api/v1/ai/actions", res);
       const out = (await res.json().catch(() => null)) as { error?: string } | null;
       if (!res.ok) throw new Error(out?.error ?? "Couldn’t create that item.");
       await Promise.all([
@@ -251,7 +255,7 @@ export default function ChatActionProposal({
                 <p className="mt-2 block w-fit rounded-pill bg-hover px-2.5 py-0.5 text-[12.5px] text-ink-2">
                   {(() => {
                     const due = draftDue(a.due_date, a.recurrence ?? null);
-                    return due ? `${a.recurrence ? "Starts" : "Due"} ${dateLabel(due)}` : "No due date";
+                    return due ? `${a.recurrence ? "Starts" : "Due"} ${dateLabel(due)}${a.remind_time ? `, ${clockLabel(a.remind_time)}` : ""}` : "No due date";
                   })()}
                 </p>
                 {a.recurrence && (

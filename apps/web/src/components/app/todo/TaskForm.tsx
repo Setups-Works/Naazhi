@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { readText, writeText } from "../../../lib/drafts";
 import { Icon as FA } from "@/components/ui/Icon";
 import { faBell, faCalendarDay, faChevronDown, faFlag, faInbox, faRotate, faXmark } from "@fortawesome/free-solid-svg-icons";
-import { PRIORITIES, REMINDER_TIMES, clockLabel, clockOf, firstDue, recurrenceChoices, type Draft } from "../../../lib/tasks";
+import { PRIORITIES, clockLabel, clockOf, firstDue, recurrenceChoices, reminderTimes, type Draft } from "../../../lib/tasks";
 import { isoDate, rangeLabel } from "../../../lib/dates";
 import type { TaskList } from "../../../lib/workspace";
 import Menu, { MenuRadioGroup, MenuRadioItem } from "../../ui/Menu";
@@ -165,7 +165,7 @@ export default function TaskForm({
               aria-label="Reminder time"
             >
               <option value="">Remind me</option>
-              {REMINDER_TIMES.map((t) => (
+              {reminderTimes(clockOf(d.remind_time)).map((t) => (
                 <option key={t} value={t}>
                   {clockLabel(t)}
                 </option>

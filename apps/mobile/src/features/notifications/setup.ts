@@ -11,7 +11,7 @@ export async function configureNotifications() {
   if (done || Platform.OS === "web") return;
   done = true;
   Notifications.setNotificationHandler({
-    handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: false, shouldSetBadge: false }),
+    handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }),
   });
   if (Platform.OS === "android") {
     await Notifications.setNotificationChannelAsync(CHANNEL.messages, {
@@ -23,6 +23,13 @@ export async function configureNotifications() {
       name: "Reminders",
       description: "To-dos, journal and events",
       importance: Notifications.AndroidImportance.DEFAULT,
+    }).catch(() => undefined);
+    // To-dos and events with a set time: pops up with sound. A channel of its own because Android never raises an existing one.
+    await Notifications.setNotificationChannelAsync(CHANNEL.alerts, {
+      name: "Timed reminders",
+      description: "10 minutes before and on the time",
+      importance: Notifications.AndroidImportance.HIGH,
+      sound: "default",
     }).catch(() => undefined);
   }
 }

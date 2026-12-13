@@ -5,14 +5,14 @@ import { faBell, faCalendarDay, faChevronDown, faFlag, faInbox, faRotate, faXmar
 import Menu, { MenuRadioGroup, MenuRadioItem } from "../../ui/Menu";
 import DatePopover from "./DatePopover";
 import ListPicker from "./ListPicker";
-import { PRIORITIES, emptyDraft, recurrenceChoices, firstDue, type Draft } from "../../../lib/tasks";
+import { PRIORITIES, clockLabel, emptyDraft, recurrenceChoices, firstDue, reminderTimes, type Draft } from "../../../lib/tasks";
 import { addDays, dayLabel, isoDate, rangeLabel } from "../../../lib/dates";
 import type { TaskList } from "../../../lib/workspace";
 
 const DAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
 
 /** Reads "Call the bank tomorrow at 4pm p2" for a date word, a priority (p1–p4; p5 is none) and a repeat, and returns the name without them. */
-export function parseQuick(text: string, today: string): { title: string; due?: string; priority?: Draft["priority"]; recurrence?: string } {
+export function parseQuick(text: string, today: string): { title: string; due?: string; priority?: Draft["priority"]; recurrence?: string; time?: string } {
   let title = ` ${text} `;
   const out: ReturnType<typeof parseQuick> = { title: "" };
   const take = (re: RegExp, f: (m: RegExpExecArray) => void) => {
@@ -34,8 +34,16 @@ export function parseQuick(text: string, today: string): { title: string; due?: 
     const dow = new Date(`${today}T00:00:00`).getDay();
     out.due = addDays(today, ((DAYS.indexOf(m[1].toLowerCase()) - dow + 7) % 7) || 7);
   });
-  // A trailing time ("at 4pm") is dropped from the name; tasks keep a date only.
-  take(/\sat \d{1,2}(:\d{2})?\s?(am|pm)?(?=\s)/i, () => undefined);
+  // "at 4pm" or "at 16:30" sets the reminder time (today unless another day is named). A bare "at 4" is left in the name.
+  take(/\s(?:at )(\d{1,2})(?::(\d{2}))?\s?(am|pm)(?=\s)|\sat (\d{1,2}):(\d{2})(?=\s)/i, (m) => {
+    const half = m[3]?.toLowerCase();
+    let h = Number(m[1] ?? m[4]);
+    const min = Number(m[2] ?? m[5] ?? 0);
+    if (half) h = (h % 12) + (half === "pm" ? 12 : 0);
+    if (h > 23 || min > 59) return;
+    out.time = `${String(h).padStart(2, "0")}:${String(min).padStart(2, "0")}`;
+    out.due ??= today;
+  });
   out.title = title.replace(/\s+/g, " ").trim();
   return out;
 }
@@ -68,6 +76,7 @@ export default function QuickAdd({
   const startDate = over.start_date !== undefined ? over.start_date : (defaults.start_date ?? null);
   const priority = over.priority ?? parsed.priority ?? defaults.priority ?? 5;
   const recurrence = over.recurrence !== undefined ? over.recurrence : (parsed.recurrence ?? defaults.recurrence ?? null);
+  const remindTime = over.remind_time !== undefined ? over.remind_time : (parsed.time ?? defaults.remind_time ?? null);
   const listId = over.list_id !== undefined ? over.list_id : (defaults.list_id ?? null);
   const list = lists.find((l) => l.id === listId);
   const name = parsed.title;
@@ -146,9 +155,19 @@ export default function QuickAdd({
               ))}
             </MenuRadioGroup>
           </Menu>
-          <span className="qa-chip" data-off aria-disabled="true" title="Reminders are coming soon">
-            <FA icon={faBell} /> Reminders
-          </span>
+          {due && !startDate ? (
+            <label className="qa-chip" data-set={remindTime ? "" : undefined}>
+              <FA icon={faBell} />
+              <select className="bg-transparent text-inherit outline-none" value={remindTime ?? ""} onChange={(e) => set({ remind_time: e.target.value || null })} aria-label="Reminder time">
+                <option value="">Remind me</option>
+                {reminderTimes(remindTime).map((t) => (
+                  <option key={t} value={t}>
+                    {clockLabel(t)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
           <Menu
             label="Repeat"
             align="start"

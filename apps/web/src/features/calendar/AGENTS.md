@@ -12,7 +12,7 @@
 - `components/EventDialog.tsx`: `Modal` + the to-do form's `tf-*` look; dates via `JournalCalendar`, times via `tf-pill` selects. Mounted only while open.
 - `components/ConnectCalendarBanner.tsx`: Google connect prompt (dismissal remembered in localStorage).
 - `queries.ts`: TanStack Query hooks (`useCalendarEvents`, `useCalendarActions`), optimistic with rollback. `useCalendar.ts`: view state + realtime on top of them. Tasks come from `useTasks()`.
-- `utils.ts`: pure helpers (day grouping, overlap layout, draft ⇄ row, titles) — unit-tested in `apps/web/tests/unit/calendar-utils.test.ts`.
+- `utils.ts`: pure helpers (day grouping, overlap layout, titles); the event form’s rules (draft ⇄ row, checks, colours) are `packages/logic/src/eventDraft.ts`, shared with the app’s `EventEditorScreen.tsx` — unit-tested in `apps/web/tests/unit/calendar-utils.test.ts`.
 
 **Rules**
 

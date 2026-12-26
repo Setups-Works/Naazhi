@@ -20,10 +20,10 @@ function Form({ onClose, onAdded }: { onClose: () => void; onAdded: (feedId: str
   const [url, setUrl] = useState("");
   const [error, setError] = useState<string | null>(null);
 
-  const submit = () => {
-    if (!url.trim() || add.isPending) return;
+  const submit = (typed: string = url) => {
+    if (!typed.trim() || add.isPending) return;
     setError(null);
-    add.mutate(url.trim(), {
+    add.mutate(typed.trim(), {
       onSuccess: (feed) => {
         onAdded(feed.id);
         onClose();
@@ -45,9 +45,9 @@ function Form({ onClose, onAdded }: { onClose: () => void; onAdded: (feedId: str
         keyboardType="url"
         placeholder="example.com/feed.xml"
         returnKeyType="done"
-        onSubmitEditing={submit}
+        onSubmitEditing={(e) => submit(e.nativeEvent.text)}
       />
-      <Button title="Add feed" loading={add.isPending} disabled={!url.trim()} onPress={submit} style={{ marginTop: 14 }} />
+      <Button title="Add feed" loading={add.isPending} disabled={!url.trim()} onPress={() => submit()} style={{ marginTop: 14 }} />
     </>
   );
 }

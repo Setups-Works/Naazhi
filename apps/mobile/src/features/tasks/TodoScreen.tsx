@@ -83,8 +83,9 @@ export function TodoScreen({ edges }: { edges?: ("top" | "bottom" | "left" | "ri
   const openNew = (due?: string) =>
     router.push({ pathname: "/task/[id]", params: { id: "new", ...(due ? { due } : {}), ...(activeList ? { list: activeList.id } : {}) } });
 
-  function quickAdd() {
-    const t = title.trim();
+  // Return hands over its own text: autocorrect can change the last word after the state was read.
+  function quickAdd(typed: string = title) {
+    const t = typed.trim();
     if (!t) return;
     setError("");
     add.mutate(emptyDraft({ title: t, ...defaults() }), {
@@ -171,11 +172,11 @@ export function TodoScreen({ edges }: { edges?: ("top" | "bottom" | "left" | "ri
               placeholder="What needs doing?"
               maxLength={300}
               returnKeyType="done"
-              onSubmitEditing={quickAdd}
+              onSubmitEditing={(e) => quickAdd(e.nativeEvent.text)}
               error={error || null}
             />
           </View>
-          <Button title="Add" icon="plus" loading={add.isPending} disabled={!title.trim()} onPress={quickAdd} style={styles.addBtn} />
+          <Button title="Add" icon="plus" loading={add.isPending} disabled={!title.trim()} onPress={() => quickAdd()} style={styles.addBtn} />
         </View>
       ) : null}
 
@@ -194,12 +195,7 @@ export function TodoScreen({ edges }: { edges?: ("top" | "bottom" | "left" | "ri
           hint={
             view === "completed" || view === "cancelled" || view === "archived"
               ? "Tasks you finish, cancel or archive show up here."
-              : "Add a task to get started."
-          }
-          action={
-            view === "completed" || view === "cancelled" || view === "archived"
-              ? undefined
-              : { title: "Add a task", onPress: () => openNew(view === "today" ? today : undefined) }
+              : "Add one above, or tap New for a date, a list or a repeat."
           }
         />
       ) : opts.layout === "board" ? (

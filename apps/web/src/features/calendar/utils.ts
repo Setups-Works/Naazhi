@@ -1,17 +1,16 @@
+import { draftToRow, EVENT_TIMES as TIME_OPTIONS, eventToDraft, eventTone as toneOf, newDraft } from "@untitled/logic/eventDraft";
+import { eventDays } from "@untitled/logic/homeDay";
 import { addDays, isoDate } from "../../lib/dates";
 import { readPrefs } from "../../lib/prefs";
 import type { Task } from "../../lib/workspace";
-import type { CalendarEventItem, CalendarTone, EventDraft } from "./types";
-import { CALENDAR_TONES } from "./types";
+import type { CalendarEventItem } from "./types";
 
 /** Pixels per hour in the week and day grids. */
 export const HOUR_PX = 56;
-const MAX_SPAN_DAYS = 366;
 /** How many days the agenda lists, and how far its arrows move. */
 export const AGENDA_DAYS = 28;
 
-/** Unknown or legacy colours fall back to blue so a chip is never left unstyled. */
-export const toneOf = (color: string): CalendarTone => ((CALENDAR_TONES as string[]).includes(color) ? (color as CalendarTone) : "blue");
+export { draftToRow, eventDays, eventToDraft, newDraft, TIME_OPTIONS, toneOf };
 
 const pad = (n: number) => String(n).padStart(2, "0");
 export const hhmm = (d: Date) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
@@ -23,23 +22,6 @@ export function timeLabel(hhmmValue: string, short = false) {
   const hour = h % 12 === 0 ? 12 : h % 12;
   const suffix = h < 12 ? "am" : "pm";
   return short && m === 0 ? `${hour}${suffix}` : `${hour}:${pad(m)}${suffix}`;
-}
-
-/** Every 15 minutes of the day, for the time pickers. */
-export const TIME_OPTIONS = Array.from({ length: 96 }, (_, i) => `${pad(Math.floor(i / 4))}:${pad((i % 4) * 15)}`);
-
-/** The local calendar days an event touches. A timed event ending exactly at midnight does not spill into the next day. */
-export function eventDays(ev: Pick<CalendarEventItem, "start_at" | "end_at">): string[] {
-  const start = new Date(ev.start_at);
-  const end = new Date(ev.end_at);
-  const last = isoDate(end.getTime() > start.getTime() ? new Date(end.getTime() - 1) : end);
-  const days: string[] = [];
-  let iso = isoDate(start);
-  while (iso <= last && days.length < MAX_SPAN_DAYS) {
-    days.push(iso);
-    iso = addDays(iso, 1);
-  }
-  return days;
 }
 
 /** Events keyed by day (multi-day events appear on each day), earliest first with all-day events on top. */
@@ -112,55 +94,6 @@ export function layoutDay(events: CalendarEventItem[], iso: string): Placed[] {
   }
   if (cluster.length) flush();
   return placed;
-}
-
-/** Form values → the stored row. All-day events run from the start of the first day to the end of the last. */
-export function draftToRow(d: EventDraft) {
-  const start = d.all_day ? new Date(`${d.start_date}T00:00:00`) : new Date(`${d.start_date}T${d.start_time || "09:00"}:00`);
-  const end = d.all_day ? new Date(`${d.end_date}T23:59:59`) : new Date(`${d.end_date}T${d.end_time || "10:00"}:00`);
-  return {
-    title: d.title.trim(),
-    description: d.description.trim(),
-    location: d.location.trim(),
-    start_at: start.toISOString(),
-    end_at: end.toISOString(),
-    all_day: d.all_day,
-    color: d.color,
-  };
-}
-
-/** A stored event → form values. */
-export function eventToDraft(ev: CalendarEventItem): EventDraft {
-  const s = new Date(ev.start_at);
-  const e = new Date(ev.end_at);
-  return {
-    title: ev.title,
-    description: ev.description,
-    location: ev.location,
-    start_date: isoDate(s),
-    start_time: hhmm(s),
-    end_date: isoDate(e),
-    end_time: hhmm(e),
-    all_day: ev.all_day,
-    color: toneOf(ev.color),
-  };
-}
-
-/** A blank form for a new event starting at `time` on `date`, lasting an hour. */
-export function newDraft(date: string, time = "09:00"): EventDraft {
-  const [h, m] = time.split(":").map(Number);
-  const endH = h + 1;
-  return {
-    title: "",
-    description: "",
-    location: "",
-    start_date: date,
-    start_time: time,
-    end_date: endH > 23 ? addDays(date, 1) : date,
-    end_time: `${pad(endH % 24)}:${pad(m)}`,
-    all_day: false,
-    color: "blue",
-  };
 }
 
 /** The visible range for a view, so navigation steps and titles agree. */

@@ -11,7 +11,7 @@ import { router, Stack, useGlobalSearchParams, usePathname } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
-import { View, useWindowDimensions } from "react-native";
+import { Platform, View, useWindowDimensions } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
@@ -53,7 +53,7 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={styles.root}>
       <SafeAreaProvider>
-        <StatusBar style={Palette.dark ? "light" : "dark"} />
+        <ThemedStatusBar key={version} />
         {!mobileEnv.apiBaseUrl ? (
           <>
             <SetupNotice />
@@ -69,6 +69,11 @@ export default function RootLayout() {
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );
+}
+
+/** The clock and battery, readable on the scheme in use. Keyed by the theme version: `Palette` is rewritten in place, which the React compiler can't see. */
+function ThemedStatusBar() {
+  return <StatusBar style={Palette.dark ? "light" : "dark"} />;
 }
 
 /** The animated splash covers the app until fonts and the stored session and onboarding flag are read, so no wrong screen flashes. */
@@ -130,7 +135,8 @@ function Routes({ fresh }: { fresh: boolean }) {
   if (!ready) return null;
 
   const stack = (
-    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: Palette.page } }}>
+    // On iOS each screen picks the clock's colour itself and ignores <StatusBar>, so it is set here too; Android follows <StatusBar>.
+    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: Palette.page }, ...(Platform.OS === "ios" ? { statusBarStyle: Palette.dark ? "light" : "dark" } : {}) }}>
       <Stack.Screen name="index" />
       {/* A shared chat opens for anyone, signed in or not (the link is the key). */}
       <Stack.Screen name="share/[token]" />
@@ -170,6 +176,7 @@ function Routes({ fresh }: { fresh: boolean }) {
         <Stack.Screen name="journal/collaborate" />
         <Stack.Screen name="journal/shared/[id]" />
         <Stack.Screen name="task/[id]" options={{ presentation: "modal" }} />
+        <Stack.Screen name="event/[id]" options={{ presentation: "modal" }} />
         <Stack.Screen name="reader/[id]" options={{ presentation: "modal" }} />
         <Stack.Screen name="health/[metric]" options={{ presentation: "modal" }} />
         <Stack.Screen name="profile" options={{ presentation: "modal" }} />
@@ -177,6 +184,7 @@ function Routes({ fresh }: { fresh: boolean }) {
         <Stack.Screen name="notifications" options={{ presentation: "modal" }} />
         <Stack.Screen name="search" options={{ presentation: "modal" }} />
       </Stack.Protected>
+      <Stack.Screen name="+not-found" options={{ presentation: "card" }} />
     </Stack>
   );
 

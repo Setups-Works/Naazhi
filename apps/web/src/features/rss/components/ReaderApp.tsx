@@ -1,6 +1,6 @@
 "use client";
 import { Icon as FA } from "@/components/ui/Icon";
-import { faArrowUpRightFromSquare, faBars, faCheckDouble, faMagnifyingGlass, faPlus, faRotate, faRss } from "@fortawesome/free-solid-svg-icons";
+import { faArrowUpRightFromSquare, faBars, faCheckDouble, faMagnifyingGlass, faPlus, faRotate } from "@fortawesome/free-solid-svg-icons";
 import { RSS, rssFeedName } from "@untitled/logic/rss";
 import type { RssFilter, RssItem } from "@untitled/types";
 import { useRouter } from "next/navigation";
@@ -12,6 +12,7 @@ import AddFeedDialog from "./AddFeedDialog";
 import ArticleCard from "./ArticleCard";
 import FeedIcon from "./FeedIcon";
 import FeedSidebar from "./FeedSidebar";
+import PageHeader, { EmptyPage } from "../../../components/app/PageHeader";
 import SidebarPortal from "../../../components/app/SidebarPortal";
 
 const SEARCH_DELAY_MS = 250;
@@ -118,39 +119,36 @@ export default function ReaderApp() {
       </SidebarPortal>
 
       <main className="tdo-main">
-        <header className="tdo-head">
-          <div className="tdo-title">
-            <h1 className="h2">{title}</h1>
-            {!empty && (
-              <small>
-                <FA icon={faRss} /> {totalUnread} unread
-              </small>
-            )}
-          </div>
-          <div className="tdo-tools">
-            <button type="button" className="ne-btn" aria-label="Add feed" title="Add feed" onClick={() => setAdding(true)}>
-              <FA icon={faPlus} />
-            </button>
-            <button type="button" className="ne-btn" aria-label="Refresh" title="Refresh" disabled={spinning || empty} onClick={refresh}>
-              <FA icon={faRotate} className={spinning ? "animate-spin motion-reduce:animate-none" : ""} />
-            </button>
-            <button type="button" className="ne-btn" aria-label="Mark all as read" title="Mark all as read" disabled={totalUnread === 0} onClick={() => actions.readAll(feed?.id)}>
-              <FA icon={faCheckDouble} />
-            </button>
-          </div>
-        </header>
+        <PageHeader
+          title={title}
+          note={empty ? undefined : `${totalUnread} unread`}
+          action={
+            empty ? undefined : (
+              <>
+                <button type="button" className="ne-btn" aria-label="Refresh" title="Refresh" disabled={spinning} onClick={refresh}>
+                  <FA icon={faRotate} className={spinning ? "animate-spin motion-reduce:animate-none" : ""} />
+                </button>
+                <button type="button" className="ne-btn" aria-label="Mark all as read" title="Mark all as read" disabled={totalUnread === 0} onClick={() => actions.readAll(feed?.id)}>
+                  <FA icon={faCheckDouble} />
+                </button>
+                <button type="button" className="btn btn-primary btn-sm" onClick={() => setAdding(true)}>
+                  <FA icon={faPlus} /> Add feed
+                </button>
+              </>
+            )
+          }
+        />
 
         {empty ? (
-          <section className="ap-card at-green flex flex-col items-center gap-3 p-8 text-center">
-            <span className="grid size-12 place-items-center rounded-r2 bg-hover text-[18px] text-fg-muted" aria-hidden>
-              <FA icon={faRss} />
-            </span>
-            <h2 className="h3">No feeds yet</h2>
-            <p className="max-w-[380px] text-[14px] text-fg-muted">Add a feed or a website address and its latest articles will show up here.</p>
-            <button type="button" className="btn btn-primary btn-sm" onClick={() => setAdding(true)}>
-              <FA icon={faPlus} /> Add your first feed
-            </button>
-          </section>
+          <EmptyPage
+            title="No feeds yet"
+            text="Add a feed or a website address and its latest articles will show up here."
+            action={
+              <button type="button" className="btn btn-primary btn-sm" onClick={() => setAdding(true)}>
+                <FA icon={faPlus} /> Add your first feed
+              </button>
+            }
+          />
         ) : (
           <div className="flex min-w-0 flex-col gap-3.5">
             {feed && (

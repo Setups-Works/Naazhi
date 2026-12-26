@@ -4,37 +4,40 @@ import { cleanOrder, moveItem } from "@untitled/logic/homeLayout";
 
 /** The Home cards by column, in their default order. A person's own order is saved in this browser. */
 export const HOME_COLUMNS = {
-  main: ["invites", "today", "recent"],
-  side: ["schedule", "journal", "health", "reader", "insights"],
+  main: ["today", "recent"],
+  side: ["journal", "health", "reader", "insights"],
 } as const;
 
 export type HomeColumn = keyof typeof HOME_COLUMNS;
 type Layout = Record<HomeColumn, string[]>;
+type Saved = { layout: Layout; hidden: string[] };
 
-/** v2: the default arrangement changed (journal and chats side by side, insights on the right), so older saved orders are dropped. */
-const KEY = "up_home_layout_v2";
+/** v3: the day card took in the schedule, so orders saved for the older cards are dropped. */
+const KEY = "up_home_layout_v3";
 const COLUMNS = Object.keys(HOME_COLUMNS) as HomeColumn[];
 
-function read(): Layout {
-  let saved: Partial<Record<HomeColumn, unknown>> = {};
+function read(): Saved {
+  let saved: Partial<Record<HomeColumn | "hidden", unknown>> = {};
   try {
     const raw = JSON.parse(window.localStorage.getItem(KEY) ?? "null") as unknown;
     if (raw && typeof raw === "object") saved = raw as typeof saved;
   } catch {
     /* storage unavailable or damaged: use the default order */
   }
-  return { main: cleanOrder(saved.main, HOME_COLUMNS.main), side: cleanOrder(saved.side, HOME_COLUMNS.side) };
+  const known: readonly string[] = [...HOME_COLUMNS.main, ...HOME_COLUMNS.side];
+  const hidden = Array.isArray(saved.hidden) ? saved.hidden.filter((id): id is string => known.includes(id as string)) : [];
+  return { layout: { main: cleanOrder(saved.main, HOME_COLUMNS.main), side: cleanOrder(saved.side, HOME_COLUMNS.side) }, hidden };
 }
 
 /**
- * Drag-to-reorder for the Home cards. A card moves when the pointer passes the middle of its neighbour (so a tall card can't make
+ * Which Home sections show and in what order. A section can be hidden, or dragged while Home is being edited. A card moves when the pointer passes the middle of its neighbour (so a tall card can't make
  * two cards swap back and forth), and the arrow keys do the same from the handle so it works without a pointer. Cards stay in
  * their column; each column keeps its own order.
  */
 export function useHomeLayout() {
-  const [layout, setLayout] = useState<Layout>(read);
+  const [{ layout, hidden }, setSaved] = useState<Saved>(read);
   const [dragging, setDragging] = useState<string | null>(null);
-  const latest = useRef(layout);
+  const latest = useRef<Saved>({ layout, hidden });
   const refocus = useRef<string | null>(null);
 
   useEffect(() => {
@@ -43,17 +46,26 @@ export function useHomeLayout() {
     refocus.current = null;
   });
 
-  const place = useCallback((col: HomeColumn, id: string, overId: string) => {
-    const ids = latest.current[col];
-    const next = { ...latest.current, [col]: moveItem(ids, ids.indexOf(id), ids.indexOf(overId)) };
+  const keep = useCallback((next: Saved) => {
     latest.current = next;
-    setLayout(next);
+    setSaved(next);
     try {
-      window.localStorage.setItem(KEY, JSON.stringify(next));
+      window.localStorage.setItem(KEY, JSON.stringify({ ...next.layout, hidden: next.hidden }));
     } catch {
       /* ignore */
     }
   }, []);
+  const place = useCallback(
+    (col: HomeColumn, id: string, overId: string) => {
+      const { layout: now, hidden: off } = latest.current;
+      keep({ layout: { ...now, [col]: moveItem(now[col], now[col].indexOf(id), now[col].indexOf(overId)) }, hidden: off });
+    },
+    [keep],
+  );
+  const toggleHidden = (id: string) => {
+    const { layout: now, hidden: off } = latest.current;
+    keep({ layout: now, hidden: off.includes(id) ? off.filter((x) => x !== id) : [...off, id] });
+  };
 
   const columnOf = (id: string): HomeColumn => COLUMNS.find((c) => layout[c].includes(id)) ?? "main";
   const cardsIn = (col: HomeColumn) => [...document.querySelectorAll<HTMLElement>(`[data-home-col="${col}"] > [data-drag-id]`)];
@@ -117,5 +129,5 @@ export function useHomeLayout() {
     };
   };
 
-  return { layout, dragging, handleProps };
+  return { layout, hidden, dragging, handleProps, toggleHidden };
 }

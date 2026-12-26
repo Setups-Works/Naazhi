@@ -1,5 +1,6 @@
-import { toDate } from "@untitled/logic";
-import type { CalendarEvent, Task, Tone } from "@untitled/types";
+import { eventDays, eventTone } from "@untitled/logic";
+import type { CalendarEvent, Task } from "@untitled/types";
+import { router } from "expo-router";
 import { useMemo, useState } from "react";
 import { View } from "react-native";
 
@@ -7,6 +8,7 @@ import { GoogleCalendarBanner } from "./GoogleCalendarBanner";
 import { useCalendarEvents } from "./queries";
 import { useTasks } from "@/features/tasks/queries";
 import { AppText } from "@/components/ui/AppText";
+import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { CalendarGrid } from "@/components/ui/DatePicker";
 import { Icon } from "@/components/ui/Icon";
@@ -17,28 +19,9 @@ import { Palette, Radius, Space, Tints, themedStyles } from "@/constants/theme";
 import { errorMessage } from "@/lib/api";
 import { dayLabel, isoDate, timeOf } from "@/lib/dates";
 
-/** An event can span several days; this is how many we mark at most, so a runaway range can't freeze the grid. */
-const MAX_SPAN_DAYS = 62;
 const EDGES: ("left" | "right")[] = ["left", "right"];
 
-const isTone = (c: string): c is Tone => c in Tints;
-const toneOf = (c: string): Tone => (isTone(c) ? c : "blue");
-
-/** Every local calendar day an event touches. An all-day event ends at midnight, which belongs to the next day. */
-function daysOf(e: CalendarEvent) {
-  const start = toDate(e.start_at);
-  const end = toDate(e.end_at);
-  const out: string[] = [];
-  const cursor = new Date(start.getFullYear(), start.getMonth(), start.getDate());
-  const last = new Date(end.getTime() - (e.all_day || end.getTime() > start.getTime() ? 1 : 0));
-  while (cursor <= last && out.length < MAX_SPAN_DAYS) {
-    out.push(isoDate(cursor));
-    cursor.setDate(cursor.getDate() + 1);
-  }
-  return out.length ? out : [isoDate(start)];
-}
-
-/** Month view with a dot on days that have events or to-dos, and the selected day's agenda underneath. Read-only on the phone for now. */
+/** Month view with a dot on days that have events or to-dos, and the selected day's agenda underneath. Tap an event to change it, a to-do to open it. */
 export function CalendarPage() {
   const eventsQ = useCalendarEvents();
   const tasksQ = useTasks();
@@ -47,7 +30,7 @@ export function CalendarPage() {
 
   const { byDay, tasksByDay } = useMemo(() => {
     const events = new Map<string, CalendarEvent[]>();
-    for (const e of eventsQ.data ?? []) for (const d of daysOf(e)) events.set(d, [...(events.get(d) ?? []), e]);
+    for (const e of eventsQ.data ?? []) for (const d of eventDays(e)) events.set(d, [...(events.get(d) ?? []), e]);
     const tasks = new Map<string, Task[]>();
     for (const t of tasksQ.data ?? []) {
       if (!t.due_date || t.cancelled || t.archived) continue;
@@ -62,9 +45,11 @@ export function CalendarPage() {
   const refreshing = eventsQ.isRefetching || tasksQ.isRefetching;
   const refresh = () => void Promise.all([eventsQ.refetch(), tasksQ.refetch()]);
 
+  const addEvent = () => router.push({ pathname: "/event/[id]", params: { id: "new", date } });
+
   return (
     <Screen edges={EDGES} onRefresh={refresh} refreshing={refreshing}>
-      <PageHeader title="Calendar" subtitle="Your events and the to-dos due each day" />
+      <PageHeader title="Calendar" subtitle="Events and to-dos, day by day" right={<Button title="New event" icon="plus" onPress={addEvent} style={styles.newBtn} />} />
       <GoogleCalendarBanner />
 
       {eventsQ.isPending ? (
@@ -77,7 +62,7 @@ export function CalendarPage() {
             <CalendarGrid value={date} onPick={setDate} marks={marks} />
           </Card>
 
-          <AppText variant="label" style={styles.dayTitle}>
+          <AppText variant="heading" accessibilityRole="header" style={styles.dayTitle}>
             {dayLabel(date, today)}
           </AppText>
 
@@ -88,9 +73,9 @@ export function CalendarPage() {
           ) : (
             <View style={styles.list}>
               {events.map((e) => {
-                const tone = Tints[toneOf(e.color)];
+                const tone = Tints[eventTone(e.color)];
                 return (
-                  <Card key={e.id} tone={toneOf(e.color)} accessibilityLabel={`Event: ${e.title}`}>
+                  <Card key={e.id} tone={eventTone(e.color)} onPress={() => router.push({ pathname: "/event/[id]", params: { id: e.id } })} accessibilityLabel={`Event: ${e.title}`}>
                     <View style={styles.row}>
                       <View style={[styles.bar, { backgroundColor: tone.fg }]} />
                       <View style={styles.flex}>
@@ -107,7 +92,7 @@ export function CalendarPage() {
                 );
               })}
               {tasks.map((t) => (
-                <Card key={t.id} accessibilityLabel={`To-do: ${t.title}`}>
+                <Card key={t.id} onPress={() => router.push({ pathname: "/task/[id]", params: { id: t.id } })} accessibilityLabel={`To-do: ${t.title}`}>
                   <View style={styles.row}>
                     <Icon name={t.done ? "circle-check" : "circle"} size={18} color={t.done ? Palette.greenFg : Palette.fgFaint} />
                     <AppText variant="body" style={[styles.flex, t.done ? styles.done : null]}>
@@ -126,8 +111,8 @@ export function CalendarPage() {
 
 const styles = themedStyles(() => ({
   flex: { flex: 1 },
-  head: { gap: Space.xs, marginBottom: Space.lg },
-  dayTitle: { marginTop: Space.xl, marginBottom: Space.sm },
+  newBtn: { minHeight: 38, paddingHorizontal: 14 },
+  dayTitle: { marginTop: Space.xs },
   list: { gap: Space.sm },
   row: { flexDirection: "row", alignItems: "center", gap: Space.md },
   bar: { width: 4, alignSelf: "stretch", borderRadius: Radius.pill },

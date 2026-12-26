@@ -1,4 +1,6 @@
-/** What "Jump back in" lists: recent notes, chats and today's journal entries, newest first. Pure, so it is unit-tested. */
+import { toDate } from "./dates";
+
+/** What "Jump back in" lists, on web and phone (`href` is the web address): recent notes, chats and today's journal entries, newest first. Pure, so it is unit-tested. */
 export type RecentKind = "note" | "chat" | "journal";
 export type RecentItem = { kind: RecentKind; id: string; title: string; at: string; href: string };
 
@@ -17,6 +19,6 @@ export function recentItems(notes: Note[], chats: Chat[], entries: Entry[], filt
   ];
   return all
     .filter((x) => filter === "all" || x.kind === filter)
-    .sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0))
+    .sort((a, b) => toDate(b.at).getTime() - toDate(a.at).getTime())
     .slice(0, limit);
 }

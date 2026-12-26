@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useConfirm } from "../../components/ui/Confirm";
+import PageHeader from "../../components/app/PageHeader";
 import Menu, { MenuItem } from "../../components/ui/Menu";
 import { useAiProviders } from "../ai/useAiProviders";
 import { useWidgetActions, useWidgets } from "./queries";
@@ -67,13 +68,18 @@ export default function WidgetsBoard() {
           }}
         />
       )}
-      <header className="pt-6">
-        <h1 className="m-0 font-serif text-[clamp(28px,3vw,38px)] leading-[1.06] font-semibold tracking-[-0.03em]">Your widgets</h1>
-        <p className="m-0 mt-2 max-w-[560px] text-[15px] text-ink-2">Say what you want to keep an eye on. Your widgets show here, and on your phone’s home screen.</p>
-      </header>
+      <PageHeader
+        title="Your widgets"
+        note="Say what you want to keep an eye on. Your widgets show here, and on your phone’s home screen."
+        action={
+          <button type="button" className="btn btn-secondary btn-sm" disabled={full} onClick={() => start({ input: EMPTY_WIDGET })}>
+            <FA icon={faPlus} /> Build it yourself
+          </button>
+        }
+      />
 
       <form
-        className="mt-5 flex items-center gap-2 rounded-r3 border bg-raised p-1.5 pl-4 max-[480px]:flex-wrap"
+        className="flex items-center gap-2 rounded-r3 border bg-raised p-1.5 pl-4 max-[480px]:flex-wrap"
         onSubmit={(e) => {
           e.preventDefault();
           if (sentence.trim().length < 3) return;
@@ -88,12 +94,7 @@ export default function WidgetsBoard() {
           {describe.isPending ? "Reading…" : "Create"} <FA icon={faArrowRight} />
         </Button>
       </form>
-      <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
-        <p className="m-0 text-[13.5px] text-ink-3">{full ? `You have ${CUSTOM_WIDGET_LIMITS.total} widgets, the most you can keep. Delete one to add another.` : "Opens in chat. You’ll see it first, and can change everything before it is added."}</p>
-        <Button variant="outline" size="sm" disabled={full} onClick={() => start({ input: EMPTY_WIDGET })}>
-          <FA icon={faPlus} /> Build it yourself
-        </Button>
-      </div>
+      <p className="m-0 mt-2 px-1 text-[13.5px] text-ink-3">{full ? `You have ${CUSTOM_WIDGET_LIMITS.total} widgets, the most you can keep. Delete one to add another.` : "Opens in chat. You’ll see it first, and can change everything before it is added."}</p>
       {error && !draft && (
         <p className="m-0 mt-3 text-[13.5px] text-critical" role="alert">
           {error}
@@ -115,7 +116,7 @@ export default function WidgetsBoard() {
       ) : data.length > 0 ? (
         <ul className="m-0 mt-6 grid list-none grid-flow-dense auto-rows-[155px] grid-cols-[repeat(auto-fill,minmax(min(100%,300px),1fr))] gap-4 p-0">
           {data.map((w) => (
-            <li key={w.id} className={widgetSizeFor(drawWidget(w, now, WIDGET_WORDS)) === "large" ? "row-span-2" : ""}>
+            <li key={w.id} className={`[&>section]:max-w-none! ${widgetSizeFor(drawWidget(w, now, WIDGET_WORDS)) === "large" ? "row-span-2" : ""}`}>
               <WidgetCard
                 face={drawWidget(w, now, WIDGET_WORDS)}
                 ticked={ticked}

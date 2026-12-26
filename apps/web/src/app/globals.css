@@ -8109,28 +8109,6 @@
     margin: 0 auto;
     padding-bottom: 120px;
   }
-  .nt-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px 24px;
-    flex-wrap: wrap;
-    margin-bottom: 22px;
-  }
-  .nt-head .h2 sup {
-    font: 400 16px var(--sans);
-    color: var(--fg-subtle);
-    margin-left: 4px;
-    vertical-align: baseline;
-    position: relative;
-    top: -0.9em;
-  }
-  .nt-tools {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    flex-wrap: wrap;
-  }
   .nt-search {
     display: flex;
     align-items: center;
@@ -8170,14 +8148,6 @@
     background: var(--surface-sunken);
     color: var(--fg-subtle);
   }
-  .nt-pills {
-    display: flex;
-    gap: 8px;
-    flex-wrap: wrap;
-    align-items: center;
-  }
-  .nt-pills > button,
-  .nt-pill-menu .ap-pop-btn,
   .nt-dots .ap-pop-btn {
     height: 44px;
     padding: 0 18px;
@@ -8199,8 +8169,6 @@
       box-shadow 0.3s,
       color 0.3s;
   }
-  .nt-pills > button:hover,
-  .nt-pill-menu .ap-pop-btn:hover,
   .nt-dots .ap-pop-btn:hover {
     background: color-mix(in srgb, var(--raised) 80%, transparent);
     box-shadow:
@@ -8208,17 +8176,8 @@
       inset 0 0 0 1px color-mix(in srgb, var(--raised) 95%, transparent);
     color: var(--fg);
   }
-  .nt-pills > button:active,
-  .nt-pill-menu .ap-pop-btn:active,
   .nt-dots .ap-pop-btn:active {
     transform: scale(0.95);
-  }
-  .nt-pills > button[data-on="true"] {
-    background: color-mix(in srgb, var(--raised) 90%, transparent);
-    box-shadow:
-      inset 0 0 0 1.5px var(--fg),
-      0 8px 18px -12px color-mix(in srgb, var(--ink) 50%, transparent);
-    color: var(--fg);
   }
   .nt-dots .ap-pop-btn {
     width: 44px;
@@ -8248,8 +8207,6 @@
   .nt[data-full="true"][data-open="true"] .nt-wrap {
     grid-template-columns: minmax(0, 1fr);
   }
-  .nt[data-full="true"][data-open="true"] .nt-head,
-  .nt[data-full="true"][data-open="true"] .nt-folders,
   .nt[data-full="true"][data-open="true"] .nt-cards,
   .nt[data-full="true"][data-open="true"] .nt-cap {
     display: none;
@@ -8265,9 +8222,6 @@
   }
   .nt[data-open="true"] .nt-cards {
     column-count: 2;
-  }
-  .nt-empty {
-    column-span: all;
   }
   /* The template's note cards: a 16px bold title, a short grey preview and the date at the bottom right. */
   .nt-card {
@@ -8345,57 +8299,6 @@
     margin: 0;
   }
   /* Folders: a dashed "New folder" tile, then one tile per folder. */
-  .nt-folders {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin: 0 0 18px;
-  }
-  .nt-newfolder,
-  .nt-folder {
-    display: inline-flex;
-    align-items: center;
-    height: 36px;
-    border-radius: var(--r-tile, 10px);
-    font-size: 13.5px;
-    color: var(--ink-2);
-  }
-  .nt-newfolder {
-    gap: 8px;
-    padding: 0 14px;
-    border: 1px dashed var(--line-2);
-  }
-  .nt-newfolder:hover {
-    background: var(--hover);
-    color: var(--ink);
-  }
-  .nt-folder {
-    box-shadow: inset 0 0 0 1px var(--line);
-    background: var(--raised);
-  }
-  .nt-folder[data-on="true"] {
-    box-shadow: inset 0 0 0 2px var(--ink);
-    color: var(--ink);
-  }
-  .nt-folder > button {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    height: 100%;
-    padding: 0 6px 0 12px;
-  }
-  .nt-folder em {
-    font-style: normal;
-    font-size: 12px;
-    color: var(--ink-4);
-  }
-  .nt-folder-menu .ap-pop-btn {
-    display: inline-grid;
-    place-items: center;
-    width: 28px;
-    height: 28px;
-    color: var(--ink-3);
-  }
   /* Hover toolbar on a card: Move, Pin, Trash in a small bordered pill. */
   .nt-acts {
     display: inline-flex;
@@ -9504,48 +9407,14 @@
   }
 
   /* notes: header layout, menus that never clip, delete buttons, colour swatches */
-  .nt-tools {
-    flex: 1;
-    justify-content: flex-end;
-  }
   .nt-search {
     flex: 1;
     max-width: 380px;
   }
   @media (max-width: 1500px) {
-    .nt-head .h2 {
-      flex-basis: 100%;
-    }
-    .nt-tools {
-      flex-basis: 100%;
-      justify-content: flex-start;
-    }
     .nt-search {
       max-width: 340px;
     }
-  }
-  .nt-head .btn {
-    margin-left: auto;
-  }
-  .nt-head .btn-secondary {
-    background: color-mix(in srgb, var(--raised) 60%, transparent);
-    backdrop-filter: blur(20px) saturate(1.5);
-    box-shadow:
-      inset 0 0 0 1px color-mix(in srgb, var(--raised) 85%, transparent),
-      inset 0 1px 3px color-mix(in srgb, var(--ink) 6%, transparent);
-    transition:
-      transform 0.3s cubic-bezier(0.34, 1.45, 0.5, 1),
-      background-color 0.3s,
-      box-shadow 0.3s;
-  }
-  .nt-head .btn-secondary:hover {
-    background: color-mix(in srgb, var(--raised) 80%, transparent);
-    box-shadow:
-      inset 0 1px 0 var(--raised),
-      inset 0 0 0 1px color-mix(in srgb, var(--raised) 95%, transparent);
-  }
-  .nt-head .btn-secondary:active {
-    transform: scale(0.96);
   }
   .nt-cards {
     padding: 20px !important;
@@ -15208,27 +15077,13 @@
     .ap-send {
       padding: 12px 14px 16px;
     }
-    .nt-head {
-      margin-bottom: 14px;
-    }
-    .nt-head .h2 {
-      font-size: 34px;
-    }
-    .nt-tools {
-      gap: 8px;
-    }
     .nt-search {
       max-width: none;
       flex: 1 1 100%;
     }
-    .nt-pills > button,
-    .nt-pill-menu .ap-pop-btn,
     .nt-dots .ap-pop-btn {
       height: 42px;
       padding: 0 15px;
-    }
-    .nt-head .btn {
-      margin-left: auto;
     }
     .nt-cards {
       border-radius: var(--r3);
@@ -15502,76 +15357,6 @@
   .nt:not([data-open="true"]) {
     max-width: 940px;
   }
-  .nt .nt-head {
-    display: block;
-    margin: 16px 0 22px;
-  }
-  .nt-tile {
-    display: grid;
-    place-items: center;
-    width: 56px;
-    height: 56px;
-    margin-bottom: 18px;
-    border-radius: var(--r2);
-    background: var(--hover);
-    color: var(--ink-2);
-    font-size: 22px;
-  }
-  .nt-h1 {
-    font: 700 30px / 1.15 var(--sans);
-    letter-spacing: -0.022em;
-    color: var(--ink);
-  }
-  .nt-count {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-top: 14px;
-    font-size: 14px;
-    color: var(--ink-3);
-  }
-  .nt-count svg {
-    font-size: 12px;
-  }
-  .nt .nt-tools {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
-    margin-top: 28px;
-    padding-bottom: 10px;
-    box-shadow: inset 0 -1px 0 var(--line);
-  }
-  .nt .nt-pills {
-    gap: 2px;
-  }
-  .nt .nt-pills > button,
-  .nt .nt-pill-menu .ap-pop-btn {
-    height: 28px;
-    padding: 0 11px;
-    border-radius: var(--pill);
-    background: transparent;
-    backdrop-filter: none;
-    box-shadow: none;
-    font-size: 13px;
-    color: var(--ink-2);
-    gap: 6px;
-  }
-  .nt .nt-pills > button:hover,
-  .nt .nt-pill-menu .ap-pop-btn:hover {
-    background: var(--hover);
-    box-shadow: none;
-    color: var(--ink);
-  }
-  .nt .nt-pills > button:active,
-  .nt .nt-pill-menu .ap-pop-btn:active {
-    transform: none;
-  }
-  .nt .nt-pills > button[data-on="true"] {
-    background: var(--ink);
-    color: var(--paper);
-    box-shadow: none;
-  }
   .nt .nt-search {
     flex: 1;
     min-width: 160px;
@@ -15592,26 +15377,6 @@
   }
   .nt .nt-search input {
     font-size: 13.5px;
-  }
-  .nt .nt-sort .ap-pop-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    height: 32px;
-    padding: 0 8px;
-    border-radius: var(--r-ctl);
-    font-size: 13.5px;
-    color: var(--ink-2);
-  }
-  .nt .nt-sort .ap-pop-btn svg {
-    font-size: 10px;
-  }
-  .nt .nt-sort .ap-pop-btn:hover {
-    background: var(--hover);
-    color: var(--ink);
-  }
-  .nt .nt-head .btn {
-    margin-left: 0;
   }
   .nt .nt-cards {
     column-gap: 14px;

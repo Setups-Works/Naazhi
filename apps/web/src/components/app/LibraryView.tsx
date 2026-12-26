@@ -9,10 +9,8 @@ import {
   faFile,
   faFileLines,
   faImage,
-  faLayerGroup,
   faListUl,
   faMagnifyingGlass,
-  faPaperclip,
   faPen,
   faTableCells,
   faTrash,
@@ -22,17 +20,19 @@ import {
 } from "@fortawesome/free-solid-svg-icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/cn";
 import { api } from "../../lib/api/client";
+import { FILE_CATEGORIES, FILE_SORTS, fileCategory, fileSizeLabel, fileTypeLabel, filterFiles, type FileCategory, type FileSort } from "@untitled/logic";
 import { qk } from "../../lib/query/keys";
 import { useRealtimeInvalidate } from "../../hooks/useRealtimeInvalidate";
 import type { Attachment } from "../../lib/workspace";
+import PageHeader, { EmptyPage, FilterPills } from "./PageHeader";
 import Menu, { MenuItem, MenuLabel, MenuRadioGroup, MenuRadioItem, MenuSeparator } from "../ui/Menu";
 import { useConfirm, usePrompt } from "../ui/Confirm";
 
 type Kind = "notes" | "journal_entries" | "chat_messages";
-type Category = "all" | "images" | "documents" | "spreadsheets" | "other";
-type Sort = "newest" | "oldest" | "name" | "size";
+type Category = FileCategory | "all";
 type LibFile = {
   key: string;
   att: Attachment;
@@ -41,33 +41,14 @@ type LibFile = {
   rowId: string;
   rowFiles: Attachment[];
   added: string;
+  /** Where it is, in words, so search finds it by place too. */
+  label: string;
   where: { label: string; href: string };
 };
 
-const SORTS: [Sort, string][] = [
-  ["newest", "Newest"],
-  ["oldest", "Oldest"],
-  ["name", "Name"],
-  ["size", "Size"],
-];
-const PILLS: [Category, string][] = [
-  ["all", "All"],
-  ["images", "Images"],
-  ["documents", "Documents"],
-  ["spreadsheets", "Spreadsheets"],
-  ["other", "Other"],
-];
+const SORTS = FILE_SORTS.map((x) => [x.key, x.label] as const);
+const PILLS: [Category, string][] = [["all", "All"], ...FILE_CATEGORIES.map((x): [Category, string] => [x.key, x.label])];
 
-const categoryOf = (a: Attachment): Exclude<Category, "all"> => {
-  const t = a.type.toLowerCase();
-  const n = a.name.toLowerCase();
-  if (t.startsWith("image/")) return "images";
-  if (t.includes("spreadsheet") || t.includes("excel") || t === "text/csv" || /\.(csv|xlsx?|ods|tsv)$/.test(n)) return "spreadsheets";
-  if (t.includes("pdf") || t.includes("word") || t.startsWith("text/") || t.includes("document") || /\.(pdf|docx?|txt|md|rtf|pptx?)$/.test(n)) return "documents";
-  return "other";
-};
-const typeLabel = (a: Attachment) => (a.name.includes(".") ? a.name.split(".").pop()!.toUpperCase() : (a.type.split("/")[1] ?? "FILE").toUpperCase()).slice(0, 5);
-const fmtSize = (b: number) => (b >= 1048576 ? `${(b / 1048576).toFixed(1)} MB` : b >= 1024 ? `${Math.round(b / 1024)} KB` : `${b} B`);
 const fmtDate = (iso: string) => new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", ...(new Date(iso).getFullYear() !== new Date().getFullYear() ? { year: "numeric" } : {}) });
 
 type Row = { id: string; attachments: Attachment[] | null; created_at: string; title?: string; entry_date?: string; chat_id?: string; chats?: { title: string } | null };
@@ -79,7 +60,7 @@ export default function LibraryView() {
   const { prompt, dialog: promptDialog } = usePrompt();
   const [category, setCategory] = useState<Category>("all");
   const [q, setQ] = useState("");
-  const [sort, setSort] = useState<Sort>("newest");
+  const [sort, setSort] = useState<FileSort>("newest");
   const [view, setView] = useState<"gallery" | "list">("gallery");
   const [openKey, setOpenKey] = useState<string | null>(null);
   const [urls, setUrls] = useState<Record<string, string>>({});
@@ -98,7 +79,7 @@ export default function LibraryView() {
       const add = (table: Kind, rows: Row[], where: (r: Row) => LibFile["where"]) => {
         for (const r of rows) {
           const files = Array.isArray(r.attachments) ? r.attachments : [];
-          for (const att of files) out.push({ key: `${table}:${r.id}:${att.path}`, att, table, rowId: r.id, rowFiles: files, added: r.created_at, where: where(r) });
+          for (const att of files) out.push({ key: `${table}:${r.id}:${att.path}`, att, table, rowId: r.id, rowFiles: files, added: r.created_at, label: where(r).label, where: where(r) });
         }
       };
       add("notes", (notes.data ?? []) as Row[], (r) => ({ label: `Note · ${r.title || "Untitled"}`, href: `/dashboard/notes?note=${r.id}` }));
@@ -128,20 +109,23 @@ export default function LibraryView() {
     };
   }, [paths, sb]);
 
-  const shown = useMemo(() => {
-    const t = q.trim().toLowerCase();
-    const list = files.filter((f) => (category === "all" || categoryOf(f.att) === category) && (!t || f.att.name.toLowerCase().includes(t)));
-    const by: Record<Sort, (a: LibFile, b: LibFile) => number> = {
-      newest: (a, b) => +new Date(b.added) - +new Date(a.added),
-      oldest: (a, b) => +new Date(a.added) - +new Date(b.added),
-      name: (a, b) => a.att.name.localeCompare(b.att.name),
-      size: (a, b) => b.att.size - a.att.size,
-    };
-    return list.sort(by[sort]);
-  }, [files, category, q, sort]);
+  const shown = useMemo(() => filterFiles(files, { query: q, category, sort }), [files, category, q, sort]);
 
   const open = openKey ? files.find((f) => f.key === openKey) : undefined;
   const idx = open ? shown.findIndex((f) => f.key === open.key) : -1;
+  // The open file: Escape closes it, the arrow keys go through the list.
+  useEffect(() => {
+    if (!openKey) return;
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (e.defaultPrevented || el?.closest("input, textarea, [role=dialog], [role=menu]")) return;
+      if (e.key === "Escape") return setOpenKey(null);
+      const next = e.key === "ArrowRight" ? shown[idx + 1] : e.key === "ArrowLeft" ? shown[idx - 1] : undefined;
+      if (idx >= 0 && next) setOpenKey(next.key);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [openKey, shown, idx]);
   const clearFilters = () => {
     setCategory("all");
     setQ("");
@@ -151,6 +135,7 @@ export default function LibraryView() {
     const { error } = await sb.from(f.table).update({ attachments: next }).eq("id", f.rowId);
     if (error) setErr("Couldn’t save that change.");
     qc.invalidateQueries({ queryKey: qk.library });
+    return !error;
   }
   async function rename(f: LibFile) {
     const name = (await prompt({ title: "Rename file", label: "File name", initial: f.att.name, confirmLabel: "Save" }))?.trim();
@@ -165,8 +150,9 @@ export default function LibraryView() {
       danger: true,
     });
     if (!yes) return;
+    // The row first: if that can't be saved the file is still there, rather than a card that opens nothing.
+    if (!(await saveRow(f, f.rowFiles.filter((a) => a.path !== f.att.path)))) return;
     await sb.storage.from("note-files").remove([f.att.path]);
-    await saveRow(f, f.rowFiles.filter((a) => a.path !== f.att.path));
     if (openKey === f.key) setOpenKey(null);
   }
   const download = (f: LibFile) => {
@@ -197,7 +183,7 @@ export default function LibraryView() {
 
   const thumb = (f: LibFile, className: string) => {
     const u = urls[f.att.path];
-    const cat = categoryOf(f.att);
+    const cat = fileCategory(f.att);
     return cat === "images" && u ? (
       // eslint-disable-next-line @next/next/no-img-element
       <img src={u} alt="" className={cn("object-cover", className)} loading="lazy" />
@@ -212,39 +198,21 @@ export default function LibraryView() {
     <div className="mx-auto w-full max-w-[940px] pb-24">
       {dialog}
       {promptDialog}
-      <header className="mt-6 mb-6 flex flex-col gap-1">
-        <span className="mb-3 grid size-14 place-items-center rounded-r4 bg-side text-[22px] text-ink-2" aria-hidden>
-          <FA icon={faLayerGroup} />
-        </span>
-        <h1 className="m-0 text-[30px] leading-[1.15] font-semibold tracking-[-0.022em]">Library</h1>
-        <p className="m-0 text-[16px] text-ink-3">Every file you’ve attached, in one place.</p>
-        {category === "all" && !q && (
-          <p className="m-0 mt-2 flex items-center gap-2 text-[14px] text-ink-3">
-            <FA icon={faPaperclip} /> {files.length} {files.length === 1 ? "file" : "files"}
-          </p>
-        )}
-      </header>
+      <PageHeader title="Library" note={files.length ? `${files.length} ${files.length === 1 ? "file" : "files"} · ${fileSizeLabel(files.reduce((sum, f) => sum + (f.att.size || 0), 0))}` : "Every file you’ve attached, in one place."} />
 
-      <div className="mb-5 flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-line">
+      <div className="tdo-bar">
         <div className="tdo-tabs" role="group" aria-label="Layout">
           <button type="button" aria-pressed={view === "gallery"} onClick={() => setView("gallery")}>
-            <FA icon={faTableCells} /> Gallery
+            <FA icon={faTableCells} /> <span className="max-[560px]:sr-only">Gallery</span>
           </button>
           <button type="button" aria-pressed={view === "list"} onClick={() => setView("list")}>
-            <FA icon={faListUl} /> List
+            <FA icon={faListUl} /> <span className="max-[560px]:sr-only">List</span>
           </button>
         </div>
-        <div className="flex flex-wrap gap-1" role="group" aria-label="File type">
-          {PILLS.map(([k, l]) => (
-            <Button key={k} size="sm" variant={category === k ? "default" : "ghost"} className="rounded-pill font-normal" aria-pressed={category === k} onClick={() => setCategory(k)}>
-              {l}
-            </Button>
-          ))}
-        </div>
-        <div className="ml-auto flex items-center gap-2 pb-2">
+        <div className="tdo-tools">
           <div className="relative">
             <FA icon={faMagnifyingGlass} className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-[12px] text-ink-3" />
-            <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search files" aria-label="Search files" className="h-8 w-[200px] pl-8 text-[13.5px]" />
+            <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search files" aria-label="Search files" className="h-8 w-[200px] pl-8 text-[13.5px] max-[560px]:w-[132px]" />
             {q && (
               <button type="button" aria-label="Clear search" className="absolute top-1/2 right-2 -translate-y-1/2 text-ink-3 hover:text-ink" onClick={() => setQ("")}>
                 <FA icon={faXmark} />
@@ -253,7 +221,7 @@ export default function LibraryView() {
           </div>
           <Menu label="Sort files" trigger={<>{SORTS.find(([k]) => k === sort)![1]} <FA icon={faChevronDown} /></>} className="tdo-drop">
             <MenuLabel>Sort by</MenuLabel>
-            <MenuRadioGroup value={sort} onValueChange={(v) => setSort(v as Sort)}>
+            <MenuRadioGroup value={sort} onValueChange={(v) => setSort(v as FileSort)}>
               {SORTS.map(([k, l]) => (
                 <MenuRadioItem key={k} value={k}>
                   {l}
@@ -263,6 +231,7 @@ export default function LibraryView() {
           </Menu>
         </div>
       </div>
+      <FilterPills label="File type" options={PILLS} value={category} onChange={setCategory} />
 
       {(err || filesQ.isError) && (
         <p className="form-err" role="alert">
@@ -270,18 +239,34 @@ export default function LibraryView() {
         </p>
       )}
 
-      {filesQ.isSuccess && shown.length === 0 ? (
-        <div className="grid place-items-center gap-2 py-16 text-center">
-          <b className="text-[20px] font-semibold">{files.length === 0 ? "No files yet" : "No matching files"}</b>
-          <p className="m-0 text-[14px] text-ink-3">
-            {files.length === 0 ? "Attach a file to a note, journal entry or chat and it shows up here." : "Nothing matches those filters."}
-          </p>
-          {files.length > 0 && (
-            <Button variant="outline" onClick={clearFilters} className="mt-2">
-              Clear filters
-            </Button>
-          )}
+      {filesQ.isPending ? (
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-4" aria-label="Loading your files">
+          {[0, 1, 2, 3].map((i) => (
+            <Skeleton key={i} className="h-[230px] rounded-r3" />
+          ))}
         </div>
+      ) : filesQ.isSuccess && shown.length === 0 ? (
+        files.length ? (
+          <EmptyPage
+            title="No matching files"
+            text="Nothing matches that search or file type."
+            action={
+              <Button variant="outline" onClick={clearFilters}>
+                Show all files
+              </Button>
+            }
+          />
+        ) : (
+          <EmptyPage
+            title="No files yet"
+            text="Attach a file to a note, journal entry or chat and it shows up here."
+            action={
+              <Button asChild>
+                <Link href="/dashboard/notes">Go to Notes</Link>
+              </Button>
+            }
+          />
+        )
       ) : view === "gallery" ? (
         <ul className={cn("m-0 grid list-none gap-4 p-0", "grid-cols-[repeat(auto-fill,minmax(200px,1fr))]")}>
           {shown.map((f) => (
@@ -290,7 +275,7 @@ export default function LibraryView() {
                 type="button"
                 onClick={() => setOpenKey(f.key)}
                 className={cn(
-                  "block w-full overflow-hidden rounded-r3 border bg-raised text-left transition-colors hover:border-line-2",
+                  "block w-full overflow-hidden rounded-r3 border border-line bg-raised text-left transition-colors hover:border-line-2",
                   openKey === f.key && "border-ink border-2",
                 )}
               >
@@ -298,7 +283,7 @@ export default function LibraryView() {
                 <span className="block p-3">
                   <span className="block truncate text-[14px] font-medium">{f.att.name}</span>
                   <span className="mt-0.5 block text-[12.5px] text-ink-3">
-                    {typeLabel(f.att)} · {fmtSize(f.att.size)} · {fmtDate(f.added)}
+                    {fileTypeLabel(f.att)} · {fileSizeLabel(f.att.size)} · {fmtDate(f.added)}
                   </span>
                   <span className="mt-1 block truncate text-[12.5px] text-ink-4">{f.where.label}</span>
                 </span>
@@ -332,7 +317,7 @@ export default function LibraryView() {
                     <span className="truncate">{f.att.name}</span>
                   </span>
                 </td>
-                <td className="py-2 text-ink-3">{fmtSize(f.att.size)}</td>
+                <td className="py-2 text-ink-3">{fileSizeLabel(f.att.size)}</td>
                 <td className="py-2 text-ink-4 max-[700px]:hidden">{f.where.label}</td>
                 <td className="py-2 text-ink-3">{fmtDate(f.added)}</td>
                 <td className="py-2" onClick={(e) => e.stopPropagation()}>
@@ -350,7 +335,7 @@ export default function LibraryView() {
           className="fixed inset-y-0 right-0 z-[65] flex w-[min(520px,100vw)] flex-col gap-4 overflow-y-auto border-l bg-raised p-5 shadow-pop"
         >
           <div className="flex items-center gap-2 text-[14px]">
-            <b className="font-semibold">{categoryOf(open.att) === "images" ? "Image" : "File"}</b>
+            <b className="font-semibold">{fileCategory(open.att) === "images" ? "Image" : "File"}</b>
             <span className="ml-auto flex items-center gap-1 text-ink-3">
               <Button variant="ghost" size="icon-xs" aria-label="Previous file" disabled={idx <= 0} onClick={() => setOpenKey(shown[idx - 1].key)}>
                 ‹
@@ -368,7 +353,7 @@ export default function LibraryView() {
             </span>
           </div>
           <div className="overflow-hidden rounded-r3 bg-side">
-            {categoryOf(open.att) === "images" && urls[open.att.path] ? (
+            {fileCategory(open.att) === "images" && urls[open.att.path] ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={urls[open.att.path]} alt={open.att.name} className="max-h-[360px] w-full object-contain" />
             ) : (
@@ -389,9 +374,9 @@ export default function LibraryView() {
           </div>
           <dl className="m-0 grid grid-cols-[90px_1fr] gap-x-3 gap-y-2 border-t border-line pt-4 text-[14px]">
             <dt className="text-ink-3">Type</dt>
-            <dd className="m-0">{open.att.type || typeLabel(open.att)}</dd>
+            <dd className="m-0">{open.att.type || fileTypeLabel(open.att)}</dd>
             <dt className="text-ink-3">Size</dt>
-            <dd className="m-0">{fmtSize(open.att.size)}</dd>
+            <dd className="m-0">{fileSizeLabel(open.att.size)}</dd>
             <dt className="text-ink-3">Added</dt>
             <dd className="m-0">{fmtDate(open.added)}</dd>
             <dt className="text-ink-3">Attached to</dt>

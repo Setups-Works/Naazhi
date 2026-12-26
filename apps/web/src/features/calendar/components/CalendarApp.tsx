@@ -54,7 +54,6 @@ export default function CalendarApp() {
   return (
     <div className="mx-auto w-full max-w-[1120px]">
       {confirmDialog}
-      <ConnectCalendarBanner />
       <CalendarHeader
         title={titleFor(c.currentDate, viewMode, c.prefs.weekStart)}
         viewMode={viewMode}
@@ -66,6 +65,7 @@ export default function CalendarApp() {
         onNext={goNext}
         onNewEvent={() => newEvent()}
       />
+      <ConnectCalendarBanner />
       {err && (
         <p className="form-err mb-3" role="alert">
           {err}

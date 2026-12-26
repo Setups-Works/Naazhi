@@ -2,7 +2,7 @@
   "name": "untitled-project",
   "license": "AGPL-3.0-only",
   "private": true,
-  "version": "10.0.1",
+  "version": "10.1.0",
   "packageManager": "pnpm@12.11.2",
   "devEngines": {
     "packageManager": {

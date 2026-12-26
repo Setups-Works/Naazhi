@@ -13,15 +13,15 @@ type Props = {
   hint?: string;
   /** Makes the "Open" link show; it goes to the full screen. */
   onOpen?: () => void;
-  /** The drag grip from the reorderable list. */
-  handle?: ReactNode;
+  /** Grow to the height of the tile beside it. */
+  fill?: boolean;
   children: ReactNode;
 };
 
-/** The web Home's quiet glass panel: a small icon chip, a label, an optional "Open" link and the drag grip, then the content. */
-export function HomePanel({ icon, title, hint, onOpen, handle, children }: Props) {
+/** The web Home's quiet glass panel: a small icon chip, a label, an optional "Open" link, then the content. */
+export function HomePanel({ icon, title, hint, onOpen, fill, children }: Props) {
   return (
-    <Card style={styles.card} accessibilityLabel={title}>
+    <Card style={[styles.card, fill ? styles.fill : null]} accessibilityLabel={title}>
       <View style={styles.header}>
         <View style={styles.chip}>
           <Icon name={icon} size={13} color={Palette.fgMuted} />
@@ -37,12 +37,9 @@ export function HomePanel({ icon, title, hint, onOpen, handle, children }: Props
         <View style={styles.spacer} />
         {onOpen ? (
           <Pressable accessibilityRole="button" accessibilityLabel={`Open ${title}`} hitSlop={8} onPress={onOpen} style={styles.open}>
-            <AppText variant="small" color={Palette.fgSubtle}>
-              Open
-            </AppText>
+            <Icon name="arrow-right" size={13} color={Palette.fgSubtle} />
           </Pressable>
         ) : null}
-        {handle}
       </View>
       {children}
     </Card>
@@ -69,6 +66,7 @@ const styles = themedStyles(() => ({
     alignItems: "center",
     justifyContent: "center",
   },
+  fill: { flex: 1 },
   title: { fontSize: 16, lineHeight: 22 },
   hint: { flexShrink: 1 },
   spacer: { flex: 1 },

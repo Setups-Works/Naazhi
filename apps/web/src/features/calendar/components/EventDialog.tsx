@@ -5,16 +5,10 @@ import { Icon as FA } from "@/components/ui/Icon";
 import { faAlignLeft, faCalendarDay, faCheck, faClock, faLocationDot, faTrash, faXmark } from "@fortawesome/free-solid-svg-icons";
 import JournalCalendar from "../../../components/app/JournalCalendar";
 import Modal from "../../../components/ui/Modal";
+import { eventDraftError, moveEventStart } from "@untitled/logic/eventDraft";
 import { dayLabel, isoDate } from "../../../lib/dates";
 import { CALENDAR_TONES, type EventDraft } from "../types";
 import { TIME_OPTIONS, timeLabel } from "../utils";
-
-const at = (date: string, time: string) => new Date(`${date}T${time}:00`).getTime();
-const toLocal = (ms: number) => {
-  const d = new Date(ms);
-  const p = (n: number) => String(n).padStart(2, "0");
-  return { date: isoDate(d), time: `${p(d.getHours())}:${p(d.getMinutes())}` };
-};
 
 /**
  * Create / edit form. It is mounted only while open (the parent renders it conditionally), so the initial values are plain
@@ -39,27 +33,12 @@ export default function EventDialog({
   const today = isoDate();
   const set = <K extends keyof EventDraft>(k: K, v: EventDraft[K]) => setD((p) => ({ ...p, [k]: v }));
 
-  // Moving the start moves the end with it, so the event keeps its length.
-  const moveStart = (date: string, time: string) =>
-    setD((p) => {
-      const length = Math.max(at(p.end_date, p.end_time) - at(p.start_date, p.start_time), 0);
-      const end = toLocal(at(date, time) + length);
-      return { ...p, start_date: date, start_time: time, end_date: end.date, end_time: end.time };
-    });
-  const moveStartDate = (date: string) =>
-    setD((p) => {
-      // All-day events keep whole days; timed events keep their length.
-      if (p.all_day) return { ...p, start_date: date, end_date: p.end_date < date ? date : p.end_date };
-      const length = Math.max(at(p.end_date, p.end_time) - at(p.start_date, p.start_time), 0);
-      const end = toLocal(at(date, p.start_time) + length);
-      return { ...p, start_date: date, end_date: end.date, end_time: end.time };
-    });
+  const moveStart = (date: string, time: string) => setD((p) => moveEventStart(p, date, time));
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!d.title.trim()) return setErr("Give the event a title.");
-    if (!d.all_day && at(d.end_date, d.end_time) <= at(d.start_date, d.start_time)) return setErr("The event has to end after it starts.");
-    if (d.all_day && d.end_date < d.start_date) return setErr("The last day can’t be before the first.");
+    const wrong = eventDraftError(d);
+    if (wrong) return setErr(wrong);
     setBusy(true);
     setErr("");
     const ok = await onSave(d);
@@ -113,7 +92,7 @@ export default function EventDialog({
           <div className="flex flex-col gap-2">
             <div className="flex flex-wrap items-center gap-2">
               <span className="w-12 text-[12.5px] text-fg-subtle">Starts</span>
-              {datePill(d.start_date, moveStartDate)}
+              {datePill(d.start_date, (iso) => moveStart(iso, d.start_time))}
               {!d.all_day && timePill(d.start_time, (t) => moveStart(d.start_date, t), "Start time")}
             </div>
             <div className="flex flex-wrap items-center gap-2">

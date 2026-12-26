@@ -23,6 +23,16 @@ export type Release = {
 export const RELEASES: Release[] = [
   {
     date: "2026-12-26",
+    title: "Android widgets show up again",
+    summary: "A small update that fixes home-screen widgets on Android.",
+    tone: "clay",
+    appVersion: "v10.0.1",
+    changes: [
+      { kind: "fixed", platform: "app", text: "Home-screen widgets on Android were see-through and empty in 10.0.0. They show your to-dos, journal, health and own widgets again; open the app once after updating." },
+    ],
+  },
+  {
+    date: "2026-12-26",
     title: "Widgets you make yourself, and a chat that thinks",
     summary: "Make a widget with a sentence and use it on your home screen, pick Google and Zoho tools right in chat, give hard questions more time, branch off into sub chats, and let YouDo run things for you.",
     tone: "green",

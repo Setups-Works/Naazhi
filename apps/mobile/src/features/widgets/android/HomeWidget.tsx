@@ -50,6 +50,7 @@ export function HomeWidget({ face, message, look, ticked, moved, narrow }: { fac
           <TextWidget text="↻" allowFontScaling={false} style={{ fontSize: 16, color: hex(look.muted) }} />
         </FlexWidget>
       </FlexWidget>
+      {/* No empty items may be left in this list: the library only drops those one level up, and fails on the rest, which leaves the widget blank. */}
       {face.blocks.flatMap((b, i) => [
         b.heading ? <Words key={`h${i}`} text={b.heading} size={12} color={look.muted} height={P.heading} /> : null,
         b.empty ? <Words key={`e${i}`} text={b.empty} size={14} color={look.muted} height={P.line} /> : null,
@@ -87,7 +88,7 @@ export function HomeWidget({ face, message, look, ticked, moved, narrow }: { fac
             </FlexWidget>
           );
         }),
-      ])}
+      ].filter((x) => x !== null))}
     </FlexWidget>
   );
 }

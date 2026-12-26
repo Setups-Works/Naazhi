@@ -21,8 +21,8 @@ export const mobileEnv = {
   googleIosClientId,
   /** The web app's origin. All auth and data requests go here. */
   apiBaseUrl: toOrigin(configuredApiUrl),
-  /** The deep-link scheme from app.json; the server lists it in Better Auth's trustedOrigins. */
-  scheme: "untitled",
+  /** The deep-link scheme, the first one in app.json (the older `untitled` still opens the app); the server lists both in Better Auth's trustedOrigins. */
+  scheme: "naazhi",
   /** Where the Android app's releases are published; the app checks it for a newer version. */
   githubRepo: "Setups-Works/Naazhi",
   /** The web changelog, linked from the update prompt. */

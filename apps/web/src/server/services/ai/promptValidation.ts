@@ -1,7 +1,7 @@
 import "server-only";
 import { z } from "zod";
 
-export const MAX_USER_PROMPT_CHARS = 6_000;
+export const MAX_USER_PROMPT_CHARS = 10_000; // a long story told in one go; also the most a journal entry draft holds
 
 const promptSchema = z
   .string()

@@ -1,70 +1,42 @@
 "use client";
 
-import { faFire, faHeart, faHeartPulse, faLocationDot, faMoon, faShoePrints } from "@fortawesome/free-solid-svg-icons";
 import { useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { isoDate } from "../../../lib/dates";
-import {
-  daysInRange,
-  fmtDistance,
-  fmtDuration,
-  fmtNumber,
-  HEALTH_GOALS,
-  HEALTH_SPAN,
-  healthRatio as ratio,
-  metricsRecorded,
-  rangeForDay,
-  rangeMeta,
-  SOURCE_LABEL,
-  summarizeHealth,
-  type HealthRange,
-} from "../format";
+import { toneClass } from "../../../lib/tones";
+import { daysInRange, dayRange, HEALTH_SPAN, hasReading, healthOverview, metricsRecorded, rangeForDay, rangeMeta, SOURCE_LABEL, summarizeHealth, type HealthRange } from "../format";
 import { useHealthDays } from "../queries";
 import HealthActions from "./HealthActions";
-import RangeFilter from "./RangeFilter";
+import HealthRings, { MiniRings } from "./HealthRings";
 import HealthSources from "./HealthSources";
+import MetricCard from "./MetricCard";
+import RangeFilter from "./RangeFilter";
 import SetupCard from "./SetupCard";
-import StatTile from "./StatTile";
-import WeeklyRing from "./WeeklyRing";
 
-const SECTION_LABEL = "text-[13px] font-semibold text-ink";
+const at = (iso: string) => new Date(`${iso}T12:00:00`);
 
+/** One day of health: two goals as rings, the week to pick a day from, and a card for every figure. The phone app has the same page. */
 export default function HealthApp() {
   const { days, isPending, isError } = useHealthDays(HEALTH_SPAN);
   // `?d=YYYY-MM-DD` (the link a health note carries) opens that day.
   const day = useSearchParams().get("d");
   const [range, setRange] = useState<HealthRange>(() => rangeForDay(day, isoDate()));
   const today = isoDate();
-  const meta = rangeMeta(range, today);
-  // Days with any reading get a dot in the calendar.
-  const daysWithData = useMemo(
-    () => days.filter((d) => [d.steps, d.distance_m, d.active_kcal, d.resting_hr, d.hr_min, d.hr_max, d.sleep_minutes].some((v) => v !== null)).map((d) => d.day),
-    [days],
-  );
-  const inRange = useMemo(() => daysInRange(days, range, today), [days, range, today]);
-  const sum = useMemo(() => summarizeHealth(inRange), [inRange]);
-  const multi = meta.days > 1;
+  const iso = rangeMeta(range, today).to;
+  const daysWithData = useMemo(() => days.filter(hasReading).map((d) => d.day), [days]);
+  const recorded = useMemo(() => metricsRecorded(summarizeHealth(daysInRange(days, range, today))), [days, range, today]);
+  const view = useMemo(() => healthOverview(days, iso, today), [days, iso, today]);
   const latest = days[0];
-  const syncedAt = latest ? new Date(latest.synced_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "";
-  const goal = HEALTH_GOALS.steps * meta.days;
-  // Bars run oldest → newest and show every day of the range, even the empty ones.
-  const bars = useMemo(() => {
-    const byDay = new Map(inRange.map((d) => [d.day, d]));
-    return Array.from({ length: meta.days }, (_, i) => {
-      const d = new Date(`${today}T12:00:00`);
-      d.setDate(d.getDate() - (meta.days - 1 - i));
-      const iso = isoDate(d);
-      return { day: iso, steps: byDay.get(iso)?.steps ?? null };
-    });
-  }, [inRange, meta.days, today]);
+  const synced = latest && new Date(latest.synced_at).toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 
   return (
     <div className="mx-auto w-full max-w-[1120px]">
-      <header className="mb-[18px] flex flex-col gap-1">
-        <h1 className="m-0 text-[28px] leading-tight font-semibold tracking-[-0.02em]">Health</h1>
-        <p className="text-[14px] text-ink-3">
-          {latest ? `Synced from ${SOURCE_LABEL[latest.source]} at ${syncedAt}` : "Activity, sleep and heart rate from your phone"}
-        </p>
+      <header className="mb-[18px] flex flex-wrap items-end justify-between gap-3">
+        <div className="flex flex-col gap-1">
+          <h1 className="m-0 text-[28px] leading-tight font-semibold tracking-[-0.02em]">Health</h1>
+          <p className="text-[14px] text-ink-3">{latest ? `Synced from ${SOURCE_LABEL[latest.source]}, ${synced}` : "Activity, sleep and heart rate from your phone"}</p>
+        </div>
+        {latest && <HealthActions range={range} />}
       </header>
 
       {isError ? (
@@ -77,104 +49,55 @@ export default function HealthApp() {
         <SetupCard />
       ) : (
         <>
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <RangeFilter
-              value={range}
-              onChange={setRange}
-              today={today}
-              daysWithData={daysWithData}
-              count={multi ? sum.recorded : metricsRecorded(sum)}
-              pills={false}
-            />
-            <HealthActions range={range} />
-          </div>
-
-          <div className="grid gap-4 lg:grid-cols-[minmax(0,340px)_1fr]">
-            <section className="rounded-r4 border bg-paper p-5" aria-label={meta.label}>
-              <WeeklyRing
-                fraction={ratio(sum.steps ?? 0, goal)}
-                label={multi ? `Steps, ${meta.label}` : "Steps"}
-                detail={`${fmtNumber(sum.steps ?? 0)} of ${fmtNumber(goal)}`}
-              />
-              {multi && (
-                <ul className="mt-5 flex h-[72px] items-end gap-1" aria-label="Steps per day">
-                  {bars.map((d) => (
-                    <li
-                      key={d.day}
-                      className="flex h-full min-w-0 flex-1 flex-col justify-end"
-                      title={`${d.day}: ${fmtNumber(d.steps ?? 0)} steps`}
-                    >
-                      <span
-                        className={`block min-h-1 rounded-pill ${d.steps === null ? "bg-hover" : "bg-ink"}`}
-                        style={{ height: `${Math.max(ratio(d.steps ?? 0, HEALTH_GOALS.steps) * 100, 4)}%` }}
-                      />
-                    </li>
+          <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,360px)]">
+            <section aria-label="Goals" className="flex items-center gap-x-9 gap-y-5 rounded-r4 border bg-paper p-6 max-[560px]:flex-col max-[560px]:p-5">
+              <HealthRings rings={view.rings} />
+              <div className="flex min-w-0 flex-1 flex-col gap-4 max-[560px]:w-full">
+                <dl className="m-0 grid gap-4 max-[560px]:grid-cols-2">
+                  {view.rings.map((r) => (
+                    <div key={r.metric} className={toneClass(r.tone)}>
+                      <dt className="flex items-center gap-2 text-[13px] text-ink-3">
+                        <span aria-hidden className="size-2.5 rounded-pill bg-(--abf)" />
+                        {r.label}
+                      </dt>
+                      <dd className="m-0 text-[clamp(24px,3vw,32px)] leading-tight font-semibold tracking-[-0.03em] tabular-nums">{r.value ?? "No data"}</dd>
+                      <dd className="m-0 text-[12.5px] text-ink-3">
+                        {r.value ? `${Math.round(r.fraction * 100)}% of ` : "Goal "}
+                        {r.goal}
+                      </dd>
+                    </div>
                   ))}
-                </ul>
-              )}
-            </section>
-
-            <section aria-label={`${meta.label} totals`}>
-              <p className={`${SECTION_LABEL} mb-2`}>
-                {meta.label}
-                {multi && ` · ${sum.recorded} ${sum.recorded === 1 ? "day" : "days"} with data`}
-              </p>
-              {sum.recorded === 0 ? (
-                <p className="ap-none rounded-r3 border bg-paper p-5 text-[14px] text-ink-3">
-                  Nothing was recorded {multi ? "in this period" : meta.label === "Today" || meta.label === "Yesterday" ? meta.label.toLowerCase() : `on ${meta.label}`}
-                  {meta.label === "Today" ? " yet" : ""}. Sync in the phone app, or pick another day.
+                </dl>
+                <p className="m-0 border-t pt-3 text-[14px] text-ink-2" aria-live="polite">
+                  {view.insight}
                 </p>
-              ) : (
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <StatTile
-                    href={`/dashboard/health/steps?range=${range}`}
-                    icon={faShoePrints}
-                    label="Steps"
-                    value={sum.steps === null ? null : fmtNumber(sum.steps)}
-                    note={
-                      multi && sum.stepsAvg !== null
-                        ? `${fmtNumber(sum.stepsAvg)} a day on average`
-                        : `Goal ${fmtNumber(HEALTH_GOALS.steps)}`
-                    }
-                    fill={ratio(multi ? (sum.stepsAvg ?? 0) : (sum.steps ?? 0), HEALTH_GOALS.steps)}
-                  />
-                  <StatTile
-                    href={`/dashboard/health/sleep?range=${range}`}
-                    icon={faMoon}
-                    label={multi ? "Sleep, average" : "Sleep"}
-                    value={sum.sleepAvg === null ? null : fmtDuration(sum.sleepAvg)}
-                    note={`Goal ${fmtDuration(HEALTH_GOALS.sleepMinutes)}`}
-                    fill={ratio(sum.sleepAvg ?? 0, HEALTH_GOALS.sleepMinutes)}
-                  />
-                  <StatTile
-                    href={`/dashboard/health/distance?range=${range}`}
-                    icon={faLocationDot}
-                    label="Distance"
-                    value={sum.distance === null ? null : fmtDistance(sum.distance)}
-                  />
-                  <StatTile
-                    href={`/dashboard/health/energy?range=${range}`}
-                    icon={faFire}
-                    label="Active energy"
-                    value={sum.activeKcal === null ? null : `${fmtNumber(sum.activeKcal)} kcal`}
-                  />
-                  <StatTile
-                    href={`/dashboard/health/heart?range=${range}`}
-                    icon={faHeart}
-                    heart
-                    label="Heart rate"
-                    value={sum.hrMin === null || sum.hrMax === null ? null : `${sum.hrMin}–${sum.hrMax} bpm`}
-                  />
-                  <StatTile
-                    href={`/dashboard/health/resting?range=${range}`}
-                    icon={faHeartPulse}
-                    label={multi ? "Resting heart rate, average" : "Resting heart rate"}
-                    value={sum.restingAvg === null ? null : `${sum.restingAvg} bpm`}
-                  />
-                </div>
-              )}
+              </div>
             </section>
+            <RangeFilter value={range} onChange={setRange} today={today} daysWithData={daysWithData} count={recorded} pills={false} />
           </div>
+
+          <div role="group" aria-label="Days of the week" className="mt-4 grid grid-cols-7 rounded-r3 border bg-paper p-1.5">
+            {view.strip.map((d) => (
+              <button
+                key={d.day}
+                type="button"
+                aria-pressed={d.day === iso}
+                aria-label={`${at(d.day).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}${d.recorded ? "" : ", nothing recorded"}`}
+                onClick={() => setRange(d.day === today ? "today" : dayRange(d.day))}
+                className="flex min-w-0 flex-col items-center gap-1.5 rounded-r2 py-2 text-[12px] text-ink-3 transition-colors hover:bg-hover aria-pressed:bg-hover aria-pressed:font-semibold aria-pressed:text-ink"
+              >
+                {at(d.day).toLocaleDateString(undefined, { weekday: "short" })}
+                <MiniRings steps={d.steps} sleep={d.sleep} />
+                <span className="tabular-nums">{at(d.day).getDate()}</span>
+              </button>
+            ))}
+          </div>
+
+          <section aria-label="Figures" className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-3">
+            {view.cards.map((c) => (
+              <MetricCard key={c.metric} card={c} day={iso} />
+            ))}
+          </section>
 
           <section className="mt-8" aria-label="Sources">
             <h2 className="m-0 mb-2 flex items-baseline gap-2 text-[15px] font-semibold">

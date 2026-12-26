@@ -52,7 +52,7 @@ export const SETTINGS_GROUPS: { label: string; sections: SettingsSectionInfo[] }
   {
     label: "Naazhi",
     sections: [
-      { key: "youdo", title: "YouDo", desc: "Automations that run on a schedule or when an email arrives.", icon: "bolt", soon: true },
+      { key: "youdo", title: "YouDo", desc: "Automations that run on a schedule or when an email arrives.", icon: "bolt" },
       { key: "skills", title: "Skills", desc: "Slash commands and saved prompts.", icon: "terminal" },
       { key: "keys", title: "API keys", desc: "Use your own AI provider keys.", icon: "key", logo: "ai-openai" },
     ],

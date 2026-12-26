@@ -1,13 +1,11 @@
 import { Switch } from "@/components/ui/Switch";
 import {
+  dayRange,
   daysInRange,
-  fmtDistance,
-  fmtDuration,
-  fmtNumber,
   HEALTH_ACTIONS,
-  HEALTH_GOALS,
+  hasReading,
+  healthOverview,
   healthPrompt,
-  healthRatio,
   metricsRecorded,
   rangeForDay,
   rangeMeta,
@@ -17,13 +15,12 @@ import {
   type HealthMetric,
   type HealthRange,
 } from "@untitled/logic";
-import type { Tone } from "@untitled/types";
 import { router, useLocalSearchParams } from "expo-router";
 import { useMemo, useState } from "react";
 import { View } from "react-native";
-import Svg, { Circle } from "react-native-svg";
 
 import { askChat } from "../chat/handoff";
+import { GoalsCard, MetricCard, WeekStrip } from "./DayView";
 import { mergeDays } from "./merge";
 import { useHealthConnection, useHealthDays } from "./queries";
 import { RangeFilter } from "./RangeFilter";
@@ -37,15 +34,11 @@ import { Icon, type IconName } from "@/components/ui/Icon";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Screen, type ScreenEdges } from "@/components/ui/Screen";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/States";
-import { Palette, Radius, Space, Tints, themedStyles, Neutral } from "@/constants/theme";
+import { Palette, Radius, Space, Tints, themedStyles } from "@/constants/theme";
 import { errorMessage } from "@/lib/api";
-import { addDays, isoDate } from "@/lib/dates";
+import { isoDate } from "@/lib/dates";
 import { useLayout } from "@/lib/layout";
 
-const RING = 200;
-const STROKE = 20;
-const R = (RING - STROKE) / 2;
-const C = 2 * Math.PI * R;
 /** Width at which the ring and the tiles sit side by side (a tablet, or the app running in a desktop browser). */
 const WIDE = 760;
 const WIDE_COLUMN = 1100;
@@ -67,30 +60,18 @@ export function HealthScreen({ edges }: { edges?: ScreenEdges }) {
   }
   // Stored data plus what the phone just read, so partial or not-yet-saved data still shows.
   const days = useMemo(() => mergeDays(daysQ.data ?? [], conn.phoneDays), [daysQ.data, conn.phoneDays]);
-  const hasData = days.some((d) => Object.entries(d).some(([k, v]) => typeof v === "number" && k !== "day"));
+  const hasData = days.some(hasReading);
   const today = isoDate();
   const meta = rangeMeta(range, today);
-  const inRange = useMemo(() => daysInRange(days, range, today), [days, range, today]);
-  const sum = useMemo(() => summarizeHealth(inRange), [inRange]);
-  const multi = meta.days > 1;
+  const iso = meta.to;
+  const recorded = useMemo(() => metricsRecorded(summarizeHealth(daysInRange(days, range, today))), [days, range, today]);
+  const view = useMemo(() => healthOverview(days, iso, today), [days, iso, today]);
   const latest = days[0];
-  const goal = HEALTH_GOALS.steps * meta.days;
   // Days with any reading get a dot in the calendar.
-  const daysWithData = useMemo(
-    () => days.filter((d) => [d.steps, d.distance_m, d.active_kcal, d.resting_hr, d.hr_min, d.hr_max, d.sleep_minutes].some((v) => v !== null)).map((d) => d.day),
-    [days],
-  );
-  // Every day of the range, oldest first, so empty days show as gaps instead of disappearing.
-  const bars = useMemo(() => {
-    const byDay = new Map(inRange.map((d) => [d.day, d.steps]));
-    return Array.from({ length: meta.days }, (_, i) => {
-      const day = addDays(meta.to, -(meta.days - 1 - i));
-      return { day, steps: byDay.get(day) ?? null };
-    });
-  }, [inRange, meta.days, meta.to]);
+  const daysWithData = useMemo(() => days.filter(hasReading).map((d) => d.day), [days]);
   const refresh = () => void conn.refresh().catch(() => undefined);
   // Hands the numbers to the chat: it answers, or drafts a journal entry or note that you confirm there.
-  const openMetric = (metric: HealthMetric) => router.push({ pathname: "/health/[metric]", params: { metric, range } });
+  const openMetric = (metric: HealthMetric) => router.push({ pathname: "/health/[metric]", params: { metric, range: "week" } });
   const toChat = (action: HealthAction) => askChat(healthPrompt(action, range));
 
   return (
@@ -119,7 +100,7 @@ export function HealthScreen({ edges }: { edges?: ScreenEdges }) {
             value={range}
             onChange={setRange}
             daysWithData={daysWithData}
-            count={multi ? sum.recorded : metricsRecorded(sum)}
+            count={recorded}
             pills={false}
           />
 
@@ -144,88 +125,19 @@ export function HealthScreen({ edges }: { edges?: ScreenEdges }) {
           ) : (
             <>
               <View style={wide ? styles.row : styles.stack}>
-                <Card style={wide ? styles.ringWide : undefined}>
-                  <Ring
-                    fraction={healthRatio(sum.steps ?? 0, goal)}
-                    title={multi ? `Steps, ${meta.label}` : "Steps"}
-                    detail={`${fmtNumber(sum.steps ?? 0)} of ${fmtNumber(goal)}`}
-                  />
-                  {multi && (
-                    <View style={styles.bars} accessibilityLabel="Steps per day">
-                      {bars.map((b) => (
-                        <View key={b.day} style={styles.barCell}>
-                          <View
-                            style={[
-                              styles.bar,
-                              {
-                                height: `${Math.max(healthRatio(b.steps ?? 0, HEALTH_GOALS.steps) * 100, 6)}%`,
-                                backgroundColor: b.steps === null ? Tints.blue.line : Tints.blue.fg,
-                              },
-                            ]}
-                          />
-                        </View>
-                      ))}
-                    </View>
-                  )}
-                </Card>
-                {sum.recorded === 0 ? (
-                  // Full width on its own: inside the wrapping tile row it shrank to its text and sat off to the left.
-                  <Card style={wide ? styles.tiles : styles.full}>
-                    <EmptyState
-                      icon="calendar-day"
-                      title={`Nothing recorded ${multi ? "in this period" : meta.label === "Today" || meta.label === "Yesterday" ? meta.label.toLowerCase() : `on ${meta.label}`}`}
-                      hint="Pull down to sync, or pick another day."
-                    />
-                  </Card>
-                ) : (
-                  <View style={styles.tiles}>
-                    <Tile
-                      tone="green"
-                      icon="shoe-prints"
-                      label="Steps"
-                      value={sum.steps === null ? null : fmtNumber(sum.steps)}
-                      note={multi && sum.stepsAvg !== null ? `${fmtNumber(sum.stepsAvg)} a day on average` : `Goal ${fmtNumber(HEALTH_GOALS.steps)}`}
-                      onPress={() => openMetric("steps")}
-                    />
-                    <Tile
-                      tone="violet"
-                      icon="moon"
-                      label={multi ? "Sleep, average" : "Sleep"}
-                      value={sum.sleepAvg === null ? null : fmtDuration(sum.sleepAvg)}
-                      note={`Goal ${fmtDuration(HEALTH_GOALS.sleepMinutes)}`}
-                      onPress={() => openMetric("sleep")}
-                    />
-                    <Tile
-                      tone="mint"
-                      icon="location-dot"
-                      label="Distance"
-                      value={sum.distance === null ? null : fmtDistance(sum.distance)}
-                      onPress={() => openMetric("distance")}
-                    />
-                    <Tile
-                      tone="amber"
-                      icon="fire"
-                      label="Active energy"
-                      value={sum.activeKcal === null ? null : `${fmtNumber(sum.activeKcal)} kcal`}
-                      onPress={() => openMetric("energy")}
-                    />
-                    <Tile
-                      tone="clay"
-                      icon="heart"
-                      heart
-                      label="Heart rate"
-                      value={sum.hrMin === null || sum.hrMax === null ? null : `${sum.hrMin}–${sum.hrMax} bpm`}
-                      onPress={() => openMetric("heart")}
-                    />
-                    <Tile
-                      tone="blue"
-                      icon="pulse-line"
-                      label={multi ? "Resting heart rate, average" : "Resting heart rate"}
-                      value={sum.restingAvg === null ? null : `${sum.restingAvg} bpm`}
-                      onPress={() => openMetric("resting")}
-                    />
+                <View style={wide ? styles.fill : undefined}>
+                  <GoalsCard view={view} />
+                </View>
+                <View style={wide ? styles.fill : undefined}>
+                  <WeekStrip view={view} day={iso} onPick={(d) => setRange(d === today ? "today" : dayRange(d))} />
+                </View>
+              </View>
+              <View style={styles.tiles}>
+                {view.cards.map((c) => (
+                  <View key={c.metric} style={wide ? styles.tileWide : styles.tile}>
+                    <MetricCard card={c} day={iso} onPress={() => openMetric(c.metric)} />
                   </View>
-                )}
+                ))}
               </View>
 
               <View style={styles.actions}>
@@ -305,84 +217,11 @@ function SetupCard({ onConnect, name, logo }: { onConnect: () => void; name: str
       </View>
       <AppText variant="body" color={Palette.fgMuted}>
         Allow Naazhi to read your steps, distance, active energy, heart rate and sleep. They are sent to your account so you
-        can see them on the web and ask the assistant about them. You can turn this off any time in your phone’s settings.
+        can see them on the web. When you use the AI chat, your daily totals go to the AI provider so it can answer questions
+        about them. You can turn this off any time in your phone’s settings.
       </AppText>
       <Button title="Allow access" icon="shield-heart" onPress={onConnect} />
     </Card>
-  );
-}
-
-function Tile({
-  tone,
-  icon,
-  heart,
-  label,
-  value,
-  note,
-  onPress,
-}: {
-  tone: Tone;
-  icon: IconName;
-  /** Draws Naazhi's pink heart instead of the line icon (the heart-rate tile). */
-  heart?: boolean;
-  label: string;
-  value: string | null;
-  note?: string;
-  /** Opens this metric's detail screen. */
-  onPress: () => void;
-}) {
-  return (
-    <View style={styles.tileCell}>
-      <Card onPress={onPress} accessibilityLabel={`${label}, ${value ?? "no data"}. Open details`}>
-        <View style={styles.tile}>
-          <View style={styles.badge}>
-            {heart ? <Icon name="heart-pulse" size={20} /> : <Icon name={icon} size={17} color={Neutral.fg} />}
-          </View>
-          <View style={styles.flex}>
-            <AppText variant="small" color={Neutral.fg}>
-              {label}
-            </AppText>
-            <AppText variant="title" color={Neutral.fg} numberOfLines={1} adjustsFontSizeToFit>
-              {value ?? "No data"}
-            </AppText>
-            {note ? (
-              <AppText variant="small" color={Neutral.fg}>
-                {note}
-              </AppText>
-            ) : null}
-          </View>
-        </View>
-      </Card>
-    </View>
-  );
-}
-
-function Ring({ fraction, title, detail }: { fraction: number; title: string; detail: string }) {
-  return (
-    <View style={styles.ring} accessible accessibilityRole="progressbar" accessibilityLabel={`${title} ${Math.round(fraction * 100)} percent. ${detail}`}>
-      <Svg width={RING} height={RING} viewBox={`0 0 ${RING} ${RING}`} style={styles.svg}>
-        <Circle cx={RING / 2} cy={RING / 2} r={R} fill="none" stroke={Tints.blue.line} strokeWidth={STROKE} />
-        <Circle
-          cx={RING / 2}
-          cy={RING / 2}
-          r={R}
-          fill="none"
-          stroke={Tints.blue.fg}
-          strokeWidth={STROKE}
-          strokeLinecap="round"
-          strokeDasharray={C}
-          strokeDashoffset={C * (1 - fraction)}
-          transform={`rotate(-90 ${RING / 2} ${RING / 2})`}
-        />
-      </Svg>
-      <View style={styles.ringText}>
-        <AppText variant="label">{title}</AppText>
-        <AppText variant="display">{`${Math.round(fraction * 100)}%`}</AppText>
-        <AppText variant="small" align="center">
-          {detail}
-        </AppText>
-      </View>
-    </View>
   );
 }
 
@@ -393,10 +232,10 @@ const styles = themedStyles(() => ({
   stack: { gap: Space.md },
   row: { flexDirection: "row", flexWrap: "wrap", gap: Space.lg, alignItems: "flex-start" },
   full: { width: "100%", gap: Space.sm },
-  ringWide: { width: 320 },
-  tiles: { flexDirection: "row", flexWrap: "wrap", gap: Space.md, flex: 1, minWidth: 280 },
-  tileCell: { flexGrow: 1, flexBasis: 240 },
-  tile: { flexDirection: "row", alignItems: "center", gap: Space.md },
+  fill: { flex: 1 },
+  tiles: { flexDirection: "row", flexWrap: "wrap", gap: Space.sm },
+  tile: { flexGrow: 1, flexBasis: "46%" },
+  tileWide: { flexGrow: 1, flexBasis: "31%" },
   badge: {
     width: 44,
     height: 44,
@@ -406,12 +245,6 @@ const styles = themedStyles(() => ({
     justifyContent: "center",
   },
   setupHead: { flexDirection: "row", alignItems: "center", gap: Space.md, marginBottom: Space.sm },
-  ring: { width: RING, height: RING, alignSelf: "center", alignItems: "center", justifyContent: "center" },
-  svg: { position: "absolute" },
-  ringText: { alignItems: "center", gap: Space.xs },
-  bars: { flexDirection: "row", alignItems: "flex-end", gap: 3, height: 64, marginTop: Space.lg },
-  barCell: { flex: 1, height: "100%", justifyContent: "flex-end" },
-  bar: { width: "100%", borderRadius: Radius.pill, minHeight: 4 },
   toggle: { flexDirection: "row", alignItems: "center", gap: Space.md },
   actions: { gap: Space.sm, marginTop: Space.sm },
   actionRow: { flexDirection: "row", flexWrap: "wrap", gap: Space.sm },

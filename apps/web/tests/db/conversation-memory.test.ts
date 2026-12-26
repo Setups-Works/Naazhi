@@ -167,13 +167,13 @@ describe("memory preferences and the indexing queue", () => {
     expect(r.memories[0]?.content).toContain("Meera");
   });
 
-  it("marks a turn whose chat was deleted as done instead of retrying it", async () => {
+  it("drops a turn whose chat was deleted instead of retrying it", async () => {
     const gone = await newChat(user.a);
     await indexing.scheduleMemoryTurnIndexing({ userId: user.a, chatId: gone, userMessageId: randomUUID(), userText: "hello", assistantText: "hi" });
     await pool().query("delete from public.chats where id = $1", [gone]);
     await indexing.processMemoryOutbox(50);
     const { rows } = await pool().query<{ status: string }>("select status from public.memory_indexing_outbox where chat_id = $1", [gone]);
-    expect(rows).toEqual([{ status: "done" }]);
+    expect(rows).toEqual([]);
   });
 
   it("pausing stops retrieval in chat but keeps what is stored", async () => {

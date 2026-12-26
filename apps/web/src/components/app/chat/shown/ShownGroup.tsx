@@ -52,17 +52,21 @@ export default function ShownGroup({
   );
 }
 
-/** One row inside a group: a glass strip with the item's text and its own Open link. */
-export function ShownRow({ href, label, children }: { href: string; label: string; children: ReactNode }) {
+/**
+ * One row inside a group: the item's text, which opens it, with an optional control before it (a tick) and after it (a menu), and
+ * room underneath for changing it on the spot.
+ */
+export function ShownRow({ href, label, children, before, after, below }: { href: string; label: string; children: ReactNode; before?: ReactNode; after?: ReactNode; below?: ReactNode }) {
   return (
-    <li>
-      <Link
-        href={href}
-        aria-label={label}
-        className="flex flex-col gap-0.5 rounded-ctl bg-hover px-3 py-2 transition-colors hover:bg-press"
-      >
-        {children}
-      </Link>
+    <li className="rounded-ctl bg-hover">
+      <div className="flex items-center">
+        {before}
+        <Link href={href} aria-label={label} className="flex min-w-0 flex-1 flex-col gap-0.5 rounded-ctl px-3 py-2 transition-colors hover:bg-press">
+          {children}
+        </Link>
+        {after}
+      </div>
+      {below}
     </li>
   );
 }

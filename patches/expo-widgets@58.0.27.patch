@@ -1,0 +1,25 @@
+diff --git a/ios/Widgets/AppIntent.swift b/ios/Widgets/AppIntent.swift
+index 1730fffee8dd7992c09457e88542cd743be741e1..3b77bf3d734a5862b367d9a490186c9977302bcb 100644
+--- a/ios/Widgets/AppIntent.swift
++++ b/ios/Widgets/AppIntent.swift
+@@ -78,14 +78,15 @@ struct WidgetUserInteraction: AppIntent {
+     }
+ 
+     if let newProps {
+-      var newEntry = entry
+-      if let originalProps = entry["props"] as? [String: Any] {
+-        newEntry["props"] = originalProps.merging(newProps) { _, new in new }
+-      }
+       guard var newTimeline = timeline as? [[String: Any]] else {
+         return .result()
+       }
+-      newTimeline[entryIndex] = newEntry
++      // Later entries keep the change too, so it is still there when the timeline moves on by itself.
++      for index in entryIndex..<newTimeline.count {
++        if let originalProps = newTimeline[index]["props"] as? [String: Any] {
++          newTimeline[index]["props"] = originalProps.merging(newProps) { _, new in new }
++        }
++      }
+       WidgetsStorage.set(newTimeline, forKey: "__expo_widgets_\(source)_timeline")
+     }
+ 

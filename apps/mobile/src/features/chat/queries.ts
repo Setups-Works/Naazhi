@@ -1,9 +1,16 @@
 import type { Attachment } from "@untitled/types";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { useDeferredValue } from "react";
+
+import { copyChat } from "@untitled/api-client";
+
+import { api } from "@/lib/api";
+
 import { dbQuery } from "./db";
 import type { Chat, Message } from "./types";
 
+const CHAT_COLS = "id,title,updated_at,last_read_at,pinned,folder_id,share_token,parent_id,parent_message_id";
 const keys = { chats: ["chats"] as const, messages: (id: string) => ["chat-messages", id] as const, providers: ["ai-providers"] as const };
 
 export function useChats() {
@@ -13,11 +20,22 @@ export function useChats() {
       (await dbQuery<Chat[]>({
         table: "chats",
         op: "select",
-        columns: "id,title,updated_at,last_read_at,pinned,folder_id,share_token",
+        columns: CHAT_COLS,
         order: [{ column: "updated_at", ascending: false }],
         limit: 200,
       })) ?? [],
   });
+}
+
+/** The chats whose messages contain the words typed (titles are matched by the caller, at once). */
+export function useChatSearch(typed: string) {
+  const term = useDeferredValue(typed.replace(/[%_\\"',()]/g, " ").replace(/\s+/g, " ").trim());
+  const q = useQuery({
+    queryKey: ["chat-search", term],
+    enabled: term.length > 1,
+    queryFn: async () => (await dbQuery<{ chat_id: string }[]>({ table: "chat_messages", op: "select", columns: "chat_id", filters: [{ column: "body", op: "ilike", value: `%${term}%` }], limit: 60 })) ?? [],
+  });
+  return { term, ids: new Set((q.data ?? []).map((r) => r.chat_id)), searching: q.isFetching };
 }
 
 export function useMessages(chatId: string | undefined) {
@@ -41,7 +59,7 @@ export function useChatActions() {
 
   const createChat = useMutation({
     mutationFn: async (title: string) =>
-      dbQuery<Chat>({ table: "chats", op: "insert", values: { title }, returning: "id,title,updated_at,last_read_at,pinned,folder_id,share_token", single: "single" }),
+      dbQuery<Chat>({ table: "chats", op: "insert", values: { title }, returning: CHAT_COLS, single: "single" }),
     onSettled: refreshChats,
   });
 
@@ -69,6 +87,13 @@ export function useChatActions() {
     },
   });
 
+  /** New words for a message the person already sent. */
+  const editMessage = useMutation({
+    mutationFn: ({ id, body }: { id: string; chatId: string; body: string }) =>
+      dbQuery({ table: "chat_messages", op: "update", values: { body }, filters: [{ column: "id", op: "eq", value: id }], returning: null }),
+    onSettled: (_d, _e, v) => qc.invalidateQueries({ queryKey: keys.messages(v.chatId) }),
+  });
+
   const removeChat = useMutation({
     mutationFn: (id: string) => dbQuery({ table: "chats", op: "delete", filters: [{ column: "id", op: "eq", value: id }] }),
     onSettled: refreshChats,
@@ -81,22 +106,10 @@ export function useChatActions() {
   });
 
   const duplicateChat = useMutation({
-    mutationFn: async (chat: Chat) => {
-      const copy = await dbQuery<Chat>({
-        table: "chats", op: "insert", values: { title: `${chat.title} (copy)`.slice(0, 200), folder_id: chat.folder_id },
-        returning: "id,title,updated_at,last_read_at,pinned,folder_id,share_token", single: "single",
-      });
-      if (!copy) throw new Error("Couldn’t duplicate that chat.");
-      const messages = await dbQuery<Message[]>({
-        table: "chat_messages", op: "select", columns: "role,body,created_at", filters: [{ column: "chat_id", op: "eq", value: chat.id }], order: [{ column: "created_at", ascending: true }],
-      });
-      if (messages?.length) {
-        await dbQuery({ table: "chat_messages", op: "insert", values: messages.map(({ role, body, created_at }) => ({ chat_id: copy.id, role, body, created_at, attachments: [] })) });
-      }
-      return copy;
-    },
+    /** With `upTo`, a sub chat: the messages up to that one, linked to the chat it came from. */
+    mutationFn: ({ chat, upTo }: { chat: Chat; upTo?: string }) => copyChat(api, chat.id, upTo),
     onSettled: refreshChats,
   });
 
-  return { createChat, addMessage, removeChat, patchChat, duplicateChat, refreshChats, refreshMessages: (id: string) => qc.invalidateQueries({ queryKey: keys.messages(id) }) };
+  return { createChat, addMessage, editMessage, removeChat, patchChat, duplicateChat, refreshChats, refreshMessages: (id: string) => qc.invalidateQueries({ queryKey: keys.messages(id) }) };
 }

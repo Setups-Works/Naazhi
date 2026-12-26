@@ -1,10 +1,11 @@
 import { safeName, toDate } from "@untitled/logic";
 import type { Note, Tone } from "@untitled/types";
 import { router } from "expo-router";
-import { useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Pressable, Share, View } from "react-native";
 
-import { useNoteActions, useTrashActions } from "./queries";
+import { FolderSheet, LabelsSheet } from "./NoteOrganise";
+import { useNoteActions, useNoteFolders, useNotes, useTrashActions } from "./queries";
 import { AppText } from "@/components/ui/AppText";
 import { AttachmentGallery } from "@/components/ui/AttachmentGallery";
 import { Button } from "@/components/ui/Button";
@@ -44,6 +45,15 @@ export function NoteForm({ id, note, onSaved, onCancel }: { id: string; note?: N
   const [pinned, setPinned] = useState(note?.pinned ?? false);
   const [categoryDraft, setCategoryDraft] = useState<string | null>(note?.category ?? null);
   const category = categoryDraft ?? preferences.defaultCategory;
+  const [folder, setFolder] = useState<string | null>(note?.folder_id ?? null);
+  const [labels, setLabels] = useState<string[]>(note?.labels ?? []);
+  const folders = useNoteFolders().data;
+  const allNotes = useNotes().data;
+  const known = useMemo(() => [...new Set((allNotes ?? []).flatMap((n) => n.labels ?? []))], [allNotes]);
+  const [folderOpen, setFolderOpen] = useState(false);
+  const [labelsOpen, setLabelsOpen] = useState(false);
+  /** The new note, once it exists: if a file then fails to upload, pressing save again finishes that note instead of making another. */
+  const savedId = useRef<string | null>(null);
   const [files, setFiles] = useState<PendingFile[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -60,6 +70,8 @@ export function NoteForm({ id, note, onSaved, onCancel }: { id: string; note?: N
     color !== note?.color ||
     pinned !== note?.pinned ||
     category !== note?.category ||
+    folder !== (note?.folder_id ?? null) ||
+    labels.join("\n") !== (note?.labels ?? []).join("\n") ||
     files.length > 0;
   const hasContent = title.trim().length > 0 || body.trim().length > 0 || files.length > 0;
 
@@ -68,13 +80,15 @@ export function NoteForm({ id, note, onSaved, onCancel }: { id: string; note?: N
     setSaving(true);
     setError("");
     try {
-      const values = { title: title.trim(), body, color, pinned, category };
-      const saved = isNew ? (await create.mutateAsync(values)).data : (await update.mutateAsync({ id, ...values })).data;
+      const values = { title: title.trim(), body, color, pinned, category, folder_id: folder, labels };
+      const existing = isNew ? savedId.current : id;
+      const saved = existing ? (await update.mutateAsync({ id: existing, ...values })).data : (await create.mutateAsync(values)).data;
+      savedId.current = saved.id;
       if (files.length && user) {
         const uploaded = await Promise.all(
           files.map((f) => putFile(`${user.id}/note/${saved.id}/${createUploadId()}-${safeName(f.name)}`, f)),
         );
-        await update.mutateAsync({ id: saved.id, attachments: [...(note?.attachments ?? []), ...uploaded] });
+        await update.mutateAsync({ id: saved.id, attachments: [...(saved.attachments ?? []), ...uploaded] });
       }
       if (onSaved) onSaved();
       else router.back();
@@ -126,6 +140,8 @@ export function NoteForm({ id, note, onSaved, onCancel }: { id: string; note?: N
         pinned: false,
         color,
         category,
+        folder_id: folder,
+        labels,
       });
       router.replace({ pathname: "/note/[id]", params: { id: copy.data.id } });
     } catch (e) {
@@ -148,7 +164,15 @@ export function NoteForm({ id, note, onSaved, onCancel }: { id: string; note?: N
     <>
       <View style={styles.chips}>
         <Chip icon="thumbtack" label={pinned ? "Pinned" : "Pin"} active={pinned} onPress={() => setPinned((v) => !v)} />
-        <Chip icon="folder" label={category} onPress={() => setCategoryOpen(true)} />
+        <Chip icon="layer-group" label={category} name={`Category: ${category}`} onPress={() => setCategoryOpen(true)} />
+        <Chip
+          icon="folder"
+          label={folders?.find((f) => f.id === folder)?.name ?? "Folder"}
+          name={`Folder: ${folders?.find((f) => f.id === folder)?.name ?? "none"}`}
+          active={!!folder}
+          onPress={() => setFolderOpen(true)}
+        />
+        <Chip icon="tag" label={labels.length ? labels.join(", ") : "Labels"} name={`Labels: ${labels.join(", ") || "none"}`} active={labels.length > 0} onPress={() => setLabelsOpen(true)} />
         <View style={styles.colors} accessibilityRole="radiogroup" accessibilityLabel="Note colour">
           <ColorDot
             label="No colour"
@@ -214,6 +238,8 @@ export function NoteForm({ id, note, onSaved, onCancel }: { id: string; note?: N
           </Pressable>
         ))}
       </Sheet>
+      <FolderSheet visible={folderOpen} value={folder} onPick={setFolder} onClose={() => setFolderOpen(false)} />
+      <LabelsSheet visible={labelsOpen} value={labels} known={known} onChange={setLabels} onClose={() => setLabelsOpen(false)} />
       <Sheet visible={moreOpen} onClose={() => setMoreOpen(false)} title="Note actions">
         <Pressable
           accessibilityRole="button"
@@ -279,17 +305,17 @@ export function NoteForm({ id, note, onSaved, onCancel }: { id: string; note?: N
   );
 }
 
-function Chip({ icon, label, active = false, onPress }: { icon: IconName; label: string; active?: boolean; onPress: () => void }) {
+function Chip({ icon, label, name = label, active = false, onPress }: { icon: IconName; label: string; name?: string; active?: boolean; onPress: () => void }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={name}
       accessibilityState={{ selected: active }}
       onPress={onPress}
       style={[styles.chip, active ? styles.chipOn : null]}
     >
       <Icon name={icon} size={13} color={active ? Palette.greenFg : Palette.fgMuted} />
-      <AppText variant="small" color={active ? Palette.greenFg : Palette.fgMuted}>
+      <AppText variant="small" numberOfLines={1} style={styles.chipText} color={active ? Palette.greenFg : Palette.fgMuted}>
         {label}
       </AppText>
     </Pressable>
@@ -336,6 +362,7 @@ const styles = themedStyles(() => ({
     borderWidth: 1,
     borderColor: Palette.glassRing,
   },
+  chipText: { maxWidth: 180 },
   chipOn: { backgroundColor: Palette.surfaceAccent },
   colors: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: Space.sm },
   dot: { width: 28, height: 28, borderRadius: Radius.pill },

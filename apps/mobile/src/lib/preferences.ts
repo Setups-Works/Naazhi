@@ -1,4 +1,5 @@
 import { ACCENTS, SCHEMES, type Accent, type Scheme } from "@/constants/theme";
+import { cleanReminderSettings, DEFAULT_REMINDER_SETTINGS, type ReminderSettings } from "@untitled/logic";
 import { useSyncExternalStore } from "react";
 
 export type WriteTone = "direct" | "warm" | "formal" | "";
@@ -27,7 +28,11 @@ export type SettingsPrefs = {
   healthAssistant: boolean;
   role: string;
   writeTone: WriteTone;
+  /** What the assistant should keep in mind in every chat, in the person's own words (optional). */
+  chatInstructions: string;
   webBrief: boolean;
+  /** When reminders arrive, on every device. */
+  reminders: ReminderSettings;
   /** Share anonymous usage with Firebase Analytics (screens and features used, never content). */
   analytics: boolean;
   recentImports: { at: string; source: string; notes: number; folders: number }[];
@@ -55,7 +60,9 @@ export const DEFAULT_SETTINGS_PREFS: SettingsPrefs = {
   healthAssistant: true,
   role: "",
   writeTone: "",
+  chatInstructions: "",
   webBrief: false,
+  reminders: DEFAULT_REMINDER_SETTINGS,
   analytics: true,
   recentImports: [],
 };
@@ -93,7 +100,9 @@ export function cleanSettingsPrefs(value: unknown): SettingsPrefs {
     healthAssistant: o.healthAssistant !== false,
     role: typeof o.role === "string" ? o.role.replace(/\s+/g, " ").trim().slice(0, 80) : "",
     writeTone: WRITE_TONES.includes(o.writeTone as never) ? (o.writeTone as WriteTone) : "",
+    chatInstructions: typeof o.chatInstructions === "string" ? o.chatInstructions.slice(0, 1000) : "",
     webBrief: o.webBrief === true,
+    reminders: cleanReminderSettings(o.reminders),
     analytics: o.analytics !== false,
     recentImports: Array.isArray(o.recentImports)
       ? o.recentImports

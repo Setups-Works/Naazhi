@@ -4,6 +4,8 @@ import { Icon as FA } from "@/components/ui/Icon";
 import { faPaperclip } from "@fortawesome/free-solid-svg-icons";
 import type { Provider } from "../../../lib/ai";
 import ModelPicker from "./ModelPicker";
+import ConnectorsMenu from "./ConnectorsMenu";
+import ReplyOptionsMenu from "./ReplyOptionsMenu";
 import FilePreviewList from "../../ui/FilePreviewList";
 import {
   ChatComposer,
@@ -102,6 +104,8 @@ export default function Composer({
     setFiles((f) => [...f, ...ok]);
   };
 
+  // The message stands in the chat as soon as it is sent, so the box looks empty at once; the words stay here until the server has them.
+  const [sending, setSending] = useState(false);
   const canSend = (text.trim() || files.length) && !busy;
   const withMentions = (t: string) => [...picked.map((l) => `@${l}`), t.trim()].filter(Boolean).join(" ");
   /**
@@ -110,6 +114,7 @@ export default function Composer({
    * left behind would reappear in the next new chat.
    */
   function sent() {
+    setSending(false);
     void clearDraft(draftKey);
     setText("");
     setFiles([]);
@@ -119,14 +124,16 @@ export default function Composer({
 
   async function submit() {
     if (!canSend) return;
+    setSending(true);
     const done = await onSend(withMentions(text), files, sent);
+    setSending(false);
     if (done) sent();
   }
 
   return (
     <ChatComposer onSubmit={submit}>
       <ChatComposerDrawer>
-        <FilePreviewList files={files} onRemove={(i) => setFiles((x) => x.filter((_, j) => j !== i))} />
+        <FilePreviewList files={sending ? [] : files} onRemove={(i) => setFiles((x) => x.filter((_, j) => j !== i))} />
         {slash && (
           <ul className="cx-slash" aria-label="Skills">
             {skillMatches.length === 0 ? (
@@ -152,7 +159,7 @@ export default function Composer({
         {showAt && (
           <ul className="cx-slash" aria-label="Connected apps" role="listbox">
             {atMatches.length === 0 ? (
-              <li className="cx-slash-none">{connectors.length === 0 ? "No apps connected. Connect Google or Zoho in Settings." : "No connected app with that name."}</li>
+              <li className="cx-slash-none">{connectors.length === 0 ? "No apps connected yet. Connect one with the plug button below." : "No connected app with that name."}</li>
             ) : (
               atMatches.map((c, i) => (
                 <li key={c.id} role="option" aria-selected={i === Math.min(active, atMatches.length - 1)}>
@@ -167,7 +174,7 @@ export default function Composer({
             )}
           </ul>
         )}
-        {picked.length > 0 && (
+        {picked.length > 0 && !sending && (
           <p className="m-0 flex flex-wrap items-center gap-1.5" aria-label="Apps used in this message">
             {picked.map((label) => (
               <ChatComposerTokenElement key={label} onRemove={() => setPicked((p) => p.filter((x) => x !== label))} removeLabel={`Remove ${label}`}>
@@ -179,7 +186,7 @@ export default function Composer({
             ))}
           </p>
         )}
-        {restored && !starter && (
+        {restored && !starter && !sending && (
           <p className="m-0 flex items-center gap-2 text-[12.5px] text-fg-subtle" role="status">
             <ChatComposerTokenElement onRemove={sent} removeLabel="Discard the restored draft">
               Restored your unsent draft
@@ -187,7 +194,7 @@ export default function Composer({
           </p>
         )}
       </ChatComposerDrawer>
-      <ChatComposerInput ref={ta} value={text} onChange={setText} onSubmit={submit} autoFocus={autoFocus} onKey={onKey} />
+      <ChatComposerInput ref={ta} value={sending ? "" : text} onChange={(t) => !sending && setText(t)} onSubmit={submit} autoFocus={autoFocus} onKey={onKey} />
       <ChatComposerToolbar>
         <button type="button" className="ne-btn" aria-label="Attach files" onClick={() => picker.current?.click()}>
           <FA icon={faPaperclip} />
@@ -202,6 +209,8 @@ export default function Composer({
             e.target.value = "";
           }}
         />
+        <ConnectorsMenu picked={picked} onToggle={(label) => setPicked((p) => (p.includes(label) ? p.filter((x) => x !== label) : [...p, label]))} />
+        <ReplyOptionsMenu provider={current} />
         <ModelPicker providers={providers} current={current} onSelect={onProvider} />
         <span className="cx-spacer" />
         <ChatDictationButton recording={rec.recording} secs={rec.secs} onToggle={rec.toggle} />

@@ -56,6 +56,29 @@ describe("settleBlocks (tidying the assistant's draft blocks)", () => {
     expect(settleBlocks(`Here.\n${valid}`, "earlier")).toContain(valid);
   });
 
+  it("keeps a long account word for word when the journal draft asks for the person's message", () => {
+    const story = `${"Today was long. ".repeat(120)}\nI said "yes" to Sam.`;
+    const reply = `What a day.\n${block({ kind: "journal", body: "{{message}}", entry_date: "2026-12-25" })}`;
+    const out = JSON.parse(/<create-item>([\s\S]*?)<\/create-item>/.exec(settleBlocks(reply, "", story))![1]) as { body: string };
+    expect(out.body).toBe(story.trim());
+    expect(settleBlocks(reply, "")).not.toContain("{{message}}");
+  });
+
+  it("works out the date of a weekday itself (2026-12-25 is a Friday)", () => {
+    const said = "Run every Tuesday, Wed and Friday. Drive Dad on 5 January at 4pm. I sat in the sun.";
+    const due = (o: object) => (JSON.parse(/<create-item>([\s\S]*?)<\/create-item>/.exec(settleBlocks(`Ok.\n${block(o)}`, "", said, "2026-12-25"))![1]) as { due_date?: string; items?: { due_date: string }[] });
+    const task = { kind: "task", title: "Run", description: "" };
+    expect(due({ ...task, due_date: "2026-12-28", weekday: "tue" }).due_date).toBe("2026-12-29");
+    expect(due({ ...task, due_date: "2026-12-25", weekday: "fri" }).due_date).toBe("2027-01-01");
+    expect(due({ ...task, due_date: "2027-01-08", weekday: "Friday" }).due_date).toBe("2027-01-08");
+    expect(due({ ...task, due_date: "2026-12-30", weekday: "someday" }).due_date).toBe("2026-12-30");
+    // A weekday the model made up never moves a date: not one nobody said, and not against a day they gave.
+    expect(due({ ...task, due_date: "2027-01-05", weekday: "thu" }).due_date).toBe("2027-01-05");
+    expect(due({ ...task, due_date: "2027-01-05", weekday: "fri" }).due_date).toBe("2027-01-05");
+    expect(due({ ...task, due_date: "2026-12-26", weekday: "sun" }).due_date).toBe("2026-12-26");
+    expect(due({ kind: "tasks", title: "Runs", items: [{ title: "Run", weekday: "wed" }] }).items![0].due_date).toBe("2026-12-30");
+  });
+
   it("fills the placeholders in an email or chat message draft too, not only in notes", () => {
     const earlier = "Here are the iPhone 15 vs 16 notes:\n- Camera\n- Battery\n- Price and more words to make this long enough to count as content";
     const mail = `Here is the draft.\n${block({ kind: "zoho_mail", to: "a@b.com", subject: "Notes", body: "{{previous}}" })}`;
@@ -65,5 +88,44 @@ describe("settleBlocks (tidying the assistant's draft blocks)", () => {
     const cliq = `Posting.\n${block({ kind: "zoho_cliq", channel: "general", text: "{{previous}}" })}`;
     const c = JSON.parse(/<create-item>([\s\S]*?)<\/create-item>/.exec(settleBlocks(cliq, earlier))![1]) as { text: string };
     expect(c.text).toContain("Battery");
+  });
+
+  it("never lets the assistant mark its own draft as saved", () => {
+    const text = `Done.<created-item>${JSON.stringify({ kind: "note", path: "/x", action: { kind: "note", title: "T", body: "B" } })}</created-item>`;
+    expect(settleBlocks(text, "")).toBe(`Done.${block({ kind: "note", title: "T", body: "B" })}`);
+  });
+
+  describe("emails", () => {
+    const body = "Hi Anita,\n\nI would like to request a day of leave on 5 January 2027 for personal reasons.\n\nBest regards,\n[Your Name]";
+    const draft = (b: string) => block({ kind: "email_draft", to: "", subject: "Leave on 5 January", body: b });
+    it("takes the subject line and an unfilled name out of the email", () => {
+      expect(bodyOf(settleBlocks(`Here it is.\n${draft(`Subject: Leave on 5 January\n\n${body}`)}`, ""))?.body).toBe(body.replace("\n[Your Name]", ""));
+      // “Note: bring your ID” is part of the email, not its subject.
+      expect(bodyOf(settleBlocks(`Here it is.\n${draft("Note: bring your ID\nThanks")}`, ""))?.body).toBe("Note: bring your ID\nThanks");
+    });
+    it("shows the email once, on its card", () => {
+      const reply = `Here’s an email for Anita:\n\n---\n\n**Subject: Leave on 5 January**\n\n${body.replace("5 January 2027", "**5 January 2027**")}\n\n---\n${draft(body)}`;
+      const out = settleBlocks(reply, "");
+      expect(out.slice(0, out.indexOf("<create-item>"))).toBe("Here’s an email for Anita:\n");
+      expect(bodyOf(out)?.body).toContain("Hi Anita");
+    });
+    it("leaves a reply that doesn't repeat it, or would be left empty, as it was", () => {
+      expect(settleBlocks(`Sent this way it sounds warmer.\n${draft("Hi")}`, "")).toBe(`Sent this way it sounds warmer.\n${draft("Hi")}`);
+      expect(settleBlocks(`${body}\n${draft(body)}`, "")).toContain("I would like to request a day of leave on 5 January 2027 for personal reasons.\n\nBest");
+    });
+  });
+
+  it("changes a draft that isn't saved yet by writing it again, and a saved one by changing it", () => {
+    const task = { kind: "task", title: "Buy milk", description: "", due_date: null };
+    const change = { kind: "edit_item", target: "task", match: "buy milk", due_date: "2026-12-27" };
+    expect(bodyOf(settleBlocks(`Sure.\n${block(change)}`, `Ok.\n${block(task)}`))).toEqual({ ...task, due_date: "2026-12-27" });
+    const saved = `Ok.\n<created-item>${JSON.stringify({ kind: "task", path: "/x", action: task })}</created-item>`;
+    expect(bodyOf(settleBlocks(`Sure.\n${block(change)}`, saved))?.kind).toBe("edit_item");
+    expect(bodyOf(settleBlocks(`Sure.\n${block({ ...change, match: "milk" })}`, ""))?.kind).toBe("edit_item");
+  });
+
+  it("keeps a good draft that has a stray character after it", () => {
+    const task = { kind: "task", title: "Buy milk", description: "", due_date: null };
+    expect(bodyOf(settleBlocks(`Ok.\n<create-item>${JSON.stringify(task)}"</create-item>`, ""))).toEqual(task);
   });
 });

@@ -7,7 +7,7 @@ const app = JSON.parse(readFileSync(new URL("../../../mobile/app.json", import.m
 describe("Android app link", () => {
   it("uses the phone app's own package and scheme", () => {
     expect(ANDROID_PACKAGE).toBe(app.android.package);
-    expect(ANDROID_APP_SCHEME).toBe(app.scheme);
+    expect(app.scheme).toContain(ANDROID_APP_SCHEME);
     expect(GOOGLE_PLAY_URL).toBe(`https://play.google.com/store/apps/details?id=${app.android.package}`);
   });
 

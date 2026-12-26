@@ -2,9 +2,11 @@
 import { track } from "../../lib/analytics";
 import { useMutation, useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { useMemo } from "react";
+import { completeTask } from "@untitled/api-client";
 import { api } from "../../lib/api/client";
+import { http } from "../../lib/api/rest";
 import { qk } from "../../lib/query/keys";
-import { nextDue, type Draft } from "../../lib/tasks";
+import type { Draft } from "../../lib/tasks";
 import type { Task, TaskList } from "../../lib/workspace";
 
 /**
@@ -29,9 +31,10 @@ export function useTasks() {
   const q = useQuery({
     queryKey: qk.tasks.list,
     queryFn: async () => {
-      const { data, error } = await sb.from("tasks").select(TASK_COLS).order("created_at").limit(5000);
+      // Open and newest first, so that past the limit it is old finished to-dos that are left out, never the one just added.
+      const { data, error } = await sb.from("tasks").select(TASK_COLS).order("done").order("created_at", { ascending: false }).limit(5000);
       if (error) throw error;
-      return data as Task[];
+      return (data as Task[]).sort((a, b) => a.created_at.localeCompare(b.created_at));
     },
   });
   return { ...q, tasks: q.data ?? EMPTY_TASKS };
@@ -112,29 +115,10 @@ export function useTaskActions(onError: (message: string) => void, today: string
     onSettled: refresh,
   });
 
-  /** Complete / un-complete. Completing a repeating task also schedules its next occurrence. */
+  /** Complete / un-complete. The server creates the next one of a repeating task in the same step (services/tasks), exactly once. */
   const toggle = useMutation({
-    mutationFn: async (t: Task) => {
-      const done = !t.done;
-      const { error } = await sb
-        .from("tasks")
-        // With "Archive completed tasks" on (Settings → To-do), a finished task goes straight to the archive.
-        .update({ done, done_at: done ? new Date().toISOString() : null, ...(done && readPrefs().archiveCompleted ? { archived: true } : {}) })
-        .eq("id", t.id);
-      if (error) throw error;
-      if (done && t.recurrence && t.due_date) {
-        const { error: e2 } = await sb.from("tasks").insert({
-          title: t.title,
-          description: t.description,
-          due_date: nextDue(t.due_date, t.recurrence, today),
-          priority: t.priority,
-          list_id: t.list_id,
-          recurrence: t.recurrence,
-          remind_time: t.remind_time ?? null,
-        });
-        if (e2) throw e2;
-      }
-    },
+    // With "Archive completed tasks" on (Settings → To-do), a finished task goes straight to the archive.
+    mutationFn: (t: Task) => completeTask(http, t.id, { done: !t.done, today, archive: !t.done && readPrefs().archiveCompleted }),
     onMutate: async (t) => {
       const snap = await snapshot();
       const done = !t.done;

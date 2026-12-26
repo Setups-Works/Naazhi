@@ -38,6 +38,12 @@ function InlineText({ text, color }: { text: string; color: string }) {
               {p.text}
             </Text>
           );
+        if (p.type === "cite")
+          return (
+            <Text key={i} accessibilityRole="link" accessibilityLabel={`Source ${p.text}`} style={styles.cite} onPress={() => openWeb(p.href)}>
+              {`\u2009${p.text}\u2009`}
+            </Text>
+          );
         if (p.type === "link" || p.type === "item")
           return (
             <Text
@@ -170,6 +176,7 @@ const styles = themedStyles(() => ({
   em: { fontStyle: "italic" },
   serif: { ...Font.serif, fontSize: 22, lineHeight: 30 },
   inlineCode: { ...Font.mono, fontSize: 13, backgroundColor: Palette.surfaceSunken },
+  cite: { ...Font.sansMedium, fontSize: 11, color: Palette.fgMuted, backgroundColor: Palette.surfaceMuted },
   link: { color: Palette.greenFg, textDecorationLine: "underline", ...Font.sansMedium },
   h3: { fontSize: 20, lineHeight: 24 },
   quote: { borderLeftWidth: 3, borderLeftColor: Palette.greenLine, paddingLeft: 12 },

@@ -1,4 +1,4 @@
-import { toDate } from "@untitled/logic";
+import { cleanReminderSettings, DEFAULT_REMINDER_SETTINGS, toDate, type ReminderSettings } from "@untitled/logic";
 
 export type Prefs = {
   timeFormat: "12h" | "24h";
@@ -37,8 +37,12 @@ export type Prefs = {
   role: string;
   /** How the assistant should write for the person (optional). */
   writeTone: WriteTone;
-  /** A browser notification with today's to-dos, once a day, while Naazhi is open (needs the browser's permission). */
+  /** What the assistant should keep in mind in every chat, in the person's own words (optional). */
+  chatInstructions: string;
+  /** Reminders as browser notifications while Naazhi is open (needs the browser's permission). */
   webBrief: boolean;
+  /** When reminders arrive, on every device. */
+  reminders: ReminderSettings;
   /** Share anonymous usage (which screens and features are used, never note, journal or chat text) to improve the app. */
   analytics: boolean;
   /** The last few imports, newest first. */
@@ -76,7 +80,9 @@ export const DEFAULT_PREFS: Prefs = {
   healthAssistant: true,
   role: "",
   writeTone: "",
+  chatInstructions: "",
   webBrief: false,
+  reminders: DEFAULT_REMINDER_SETTINGS,
   analytics: true,
 };
 const KEY = "up_prefs";
@@ -112,7 +118,9 @@ export function cleanPrefs(v: unknown, categories: readonly string[]): Prefs {
     healthAssistant: o.healthAssistant !== false,
     role: typeof o.role === "string" ? o.role.replace(/\s+/g, " ").trim().slice(0, 80) : "",
     writeTone: WRITE_TONES.includes(o.writeTone as never) ? (o.writeTone as WriteTone) : "",
+    chatInstructions: typeof o.chatInstructions === "string" ? o.chatInstructions.slice(0, 1000) : "",
     webBrief: o.webBrief === true,
+    reminders: cleanReminderSettings(o.reminders),
     analytics: o.analytics !== false,
     recentImports: Array.isArray(o.recentImports)
       ? o.recentImports

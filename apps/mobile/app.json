@@ -2,10 +2,10 @@
   "expo": {
     "name": "Naazhi",
     "slug": "untitled-project-mobile",
-    "version": "9.5.0",
+    "version": "10.0.0",
     "orientation": "default",
     "icon": "./assets/images/icon.png",
-    "scheme": "untitled",
+    "scheme": ["naazhi", "untitled"],
     "userInterfaceStyle": "automatic",
     "ios": {
       "bundleIdentifier": "com.setupsworks.naazhi",
@@ -80,6 +80,36 @@
         {
           "widgets": [
             {
+              "name": "MyWidget",
+              "displayName": "My widget",
+              "description": "Any widget you made in Naazhi",
+              "ios": {
+                "supportedFamilies": [
+                  "systemSmall",
+                  "systemMedium",
+                  "systemLarge"
+                ]
+              },
+              "configuration": {
+                "title": "My widget",
+                "description": "Pick one of your widgets",
+                "parameters": {
+                  "widget": {
+                    "title": "Widget",
+                    "type": "enum",
+                    "dynamic": true,
+                    "values": [
+                      {
+                        "name": "First widget",
+                        "value": "first"
+                      }
+                    ],
+                    "default": "first"
+                  }
+                }
+              }
+            },
+            {
               "name": "TasksWidget",
               "displayName": "Today’s tasks",
               "description": "Your to-dos for today",
@@ -109,7 +139,7 @@
               "ios": {
                 "supportedFamilies": [
                   "systemSmall",
-                  "systemMedium"
+                  "systemMedium", "systemLarge"
                 ]
               }
             },
@@ -133,11 +163,24 @@
         {
           "widgets": [
             {
+              "name": "MyWidget",
+              "label": "My widget",
+              "description": "Any widget you made in Naazhi",
+              "previewImage": "./assets/widgets/mine.png",
+              "minWidth": "110dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 4,
+              "targetCellHeight": 2,
+              "resizeMode": "horizontal|vertical",
+              "widgetFeatures": "reconfigurable",
+              "updatePeriodMillis": 1800000
+            },
+            {
               "name": "TasksWidget",
               "label": "Today’s tasks",
               "description": "Your to-dos for today",
               "previewImage": "./assets/widgets/tasks.png",
-              "minWidth": "180dp",
+              "minWidth": "110dp",
               "minHeight": "110dp",
               "targetCellWidth": 3,
               "targetCellHeight": 2,
@@ -149,11 +192,11 @@
               "label": "Quick write",
               "description": "Start a journal entry, note or task",
               "previewImage": "./assets/widgets/quick.png",
-              "minWidth": "250dp",
+              "minWidth": "110dp",
               "minHeight": "110dp",
               "targetCellWidth": 4,
               "targetCellHeight": 2,
-              "resizeMode": "horizontal",
+              "resizeMode": "horizontal|vertical",
               "updatePeriodMillis": 0
             },
             {
@@ -161,7 +204,7 @@
               "label": "Health today",
               "description": "Steps and more from Health",
               "previewImage": "./assets/widgets/health.png",
-              "minWidth": "180dp",
+              "minWidth": "110dp",
               "minHeight": "110dp",
               "targetCellWidth": 3,
               "targetCellHeight": 2,
@@ -173,7 +216,7 @@
               "label": "Journal",
               "description": "Your latest entry and writing streak",
               "previewImage": "./assets/widgets/journal.png",
-              "minWidth": "250dp",
+              "minWidth": "110dp",
               "minHeight": "110dp",
               "targetCellWidth": 4,
               "targetCellHeight": 2,
@@ -183,7 +226,8 @@
           ]
         }
       ],
-      "./plugins/withAndroidWorkRuntimeFix"
+      "./plugins/withAndroidWorkRuntimeFix",
+      "expo-background-task"
     ],
     "experiments": {
       "typedRoutes": true,

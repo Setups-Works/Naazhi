@@ -29,7 +29,7 @@ export const customProvider: AiProvider = {
         method: "POST",
         headers: { authorization: `Bearer ${c.apiKey}`, "content-type": "application/json" },
         // Some providers reject temperature or max-token settings on certain models, so only the essentials are sent.
-        body: JSON.stringify({ model: req.model, messages: req.messages, stream: true, stream_options: { include_usage: true } }),
+        body: JSON.stringify({ model: req.model, messages: req.messages, stream: true, stream_options: { include_usage: true }, ...req.extra }),
         signal: req.signal,
       });
     } catch (e) {

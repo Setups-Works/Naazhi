@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Icon as FA } from "@/components/ui/Icon";
 import type { IconDefinition } from "@fortawesome/fontawesome-svg-core";
 import {
+  faBell,
   faBolt,
   faBrain,
   faBriefcase,
@@ -38,13 +39,15 @@ import NotesSettings from "../../features/settings/pages/NotesSettings";
 import { HealthPage, ImportsPage, InvitesPage, OtherAppsPage } from "../../features/settings/pages/ConnectionPages";
 import { BrandLogo, brandOf } from "../ui/BrandLogo";
 import { GooglePage, MicrosoftPage, ZohoPage } from "../../features/settings/pages/ProviderPages";
-import { ApiKeysPage, EmailPage, LabelsPage, YouDoPage } from "../../features/settings/pages/AssistantPages";
+import { ApiKeysPage, EmailPage, LabelsPage } from "../../features/settings/pages/AssistantPages";
 import SidebarPortal from "./SidebarPortal";
 import GeneralPage from "../../features/settings/pages/GeneralPage";
+import NotificationSettings from "../../features/settings/pages/NotificationSettings";
 import TodoSettings from "../../features/settings/pages/TodoSettings";
 import SkillsPage from "../../features/settings/pages/SkillsPage";
 import LegalPage from "../../features/settings/pages/LegalPage";
 import GetAppsPage from "../../features/settings/pages/GetAppsPage";
+import YouDoPage from "../../features/settings/pages/YouDoPage";
 import ComingSoonPage from "../../features/settings/pages/ComingSoonPage";
 import { settingsHref, type SettingsSection, type SettingsTab } from "../../features/settings/tabs";
 import { publicPath } from "../../lib/hosts";
@@ -97,7 +100,7 @@ const GROUPS: { label: string; tiles: Tile[] }[] = [
   {
     label: "Naazhi",
     tiles: [
-      { k: "youdo", label: "YouDo", desc: "Automations that run on a schedule or when an email arrives.", icon: faBolt, soon: ["Describe an automation in a sentence", "Start from examples like a morning read or a Friday wrap-up", "See how many runs you have left this month"] },
+      { k: "youdo", label: "YouDo", desc: "Automations that run on a schedule or when an email arrives.", icon: faBolt },
       { k: "skills", label: "Skills", desc: "Slash commands and saved prompts.", icon: faTerminal },
       { k: "keys", label: "API keys", desc: "Use your own AI provider keys.", icon: faKey },
       { k: "memory", label: "Memory", desc: "Let the assistant remember things from earlier chats.", icon: faBrain },
@@ -110,6 +113,7 @@ const GROUPS: { label: string; tiles: Tile[] }[] = [
       { k: "appearance", label: "Appearance", desc: "Color scheme, accent, density and motion.", icon: faPalette },
       { k: "notes", label: "Notes", desc: "How new notes open.", icon: faNoteSticky },
       { k: "todo", label: "To-do", desc: "What happens to finished and cancelled tasks.", icon: faListCheck },
+      { k: "notifications", label: "Notifications", desc: "Reminder times, quiet hours and reviews.", icon: faBell },
       { k: "email", label: "Email", desc: "Undo send, signatures and footers.", icon: faEnvelopeOpen },
       { k: "labels", label: "Excluded labels", desc: "Mail labels Naazhi should ignore.", icon: faTag },
     ],
@@ -234,6 +238,8 @@ export default function SettingsPage({ tab }: { tab: SettingsTab }) {
                     <NotesSettings prefs={prefs} />
                   ) : here.k === "todo" ? (
                     <TodoSettings prefs={prefs} />
+                  ) : here.k === "notifications" ? (
+                    <NotificationSettings prefs={prefs} />
                   ) : here.k === "legal" ? (
                     <LegalPage />
                   ) : here.k === "apps" ? (

@@ -62,6 +62,17 @@ export function collectionHandlers(def: ResourceDef) {
 
 type Ctx = { params: Promise<{ id: string }> };
 
+/**
+ * Whether a file may be listed on this item: one already on it, or one in the person's own folder for it. Notes have two folders:
+ * the app writes to `<user>/note/<id>/`, the web editor to `<user>/<id>/`, and either must be able to add to a note the other one filled.
+ */
+export function mayAttach(userId: string, kind: ResourceDef["key"], id: string, path: string, before: { path?: string }[] | undefined) {
+  if (Array.isArray(before) && before.some((f) => f.path === path)) return true;
+  if (!ownsKey(userId, path)) return false;
+  if (kind === "journal") return path.startsWith(`${userId}/journal/${id}/`);
+  return kind === "notes" && (path.startsWith(`${userId}/note/${id}/`) || path.startsWith(`${userId}/${id}/`));
+}
+
 export function itemHandlers(def: ResourceDef) {
   const hasStamp = def.key === "notes" || def.key === "journal";
   return {
@@ -84,30 +95,6 @@ export function itemHandlers(def: ResourceDef) {
       if (!id.success) return fail("Not found.", 404);
       const p = def.update.safeParse(await readBody(req));
       if (!p.success) return fail(firstIssue(p.error), 400);
-      if (def.key === "journal") {
-        const attachments = (p.data as { attachments?: { path: string }[] }).attachments;
-        if (
-          attachments?.some(
-            (attachment) =>
-              !ownsKey(user.id, attachment.path) ||
-              !attachment.path.startsWith(`${user.id}/journal/${id.data}/`),
-          )
-        ) {
-          return forbidden();
-        }
-      }
-      if (def.key === "notes") {
-        const attachments = (p.data as { attachments?: { path: string }[] }).attachments;
-        if (
-          attachments?.some(
-            (attachment) =>
-              !ownsKey(user.id, attachment.path) ||
-              !attachment.path.startsWith(`${user.id}/note/${id.data}/`),
-          )
-        ) {
-          return forbidden();
-        }
-      }
       const values: Row = { ...p.data };
       if (!Object.keys(values).length) return fail("Nothing to change.", 400);
       // When the list of files changes, the ones that were taken out are deleted from storage once the change is saved.
@@ -115,6 +102,7 @@ export function itemHandlers(def: ResourceDef) {
       const before = nextFiles
         ? ((await userDb(user.id).from<Row>(def.table).select("attachments").eq("id", id.data).maybeSingle()).data?.attachments as { path?: string }[] | undefined)
         : undefined;
+      if (nextFiles?.some((f) => !mayAttach(user.id, def.key, id.data, f.path, before))) return forbidden();
       if (hasStamp) values.updated_at = new Date().toISOString();
       if (def.key === "tasks" && "done" in values && !("done_at" in values)) values.done_at = values.done ? new Date().toISOString() : null;
       let change = userDb(user.id).from<Row>(def.table).update(values).eq("id", id.data);

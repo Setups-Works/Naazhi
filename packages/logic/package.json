@@ -57,9 +57,25 @@
       "types": "./src/billing.ts",
       "default": "./src/billing.ts"
     },
+    "./customWidgets": {
+      "types": "./src/customWidgets.ts",
+      "default": "./src/customWidgets.ts"
+    },
+    "./youdo": {
+      "types": "./src/youdo.ts",
+      "default": "./src/youdo.ts"
+    },
     "./aiConnections": {
       "types": "./src/aiConnections.ts",
       "default": "./src/aiConnections.ts"
+    },
+    "./homeWidgets": {
+      "types": "./src/homeWidgets.ts",
+      "default": "./src/homeWidgets.ts"
+    },
+    "./whatsNew": {
+      "types": "./src/whatsNew.ts",
+      "default": "./src/whatsNew.ts"
     }
   },
   "scripts": {

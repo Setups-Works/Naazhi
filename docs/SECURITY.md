@@ -19,6 +19,7 @@ Rules for everyone (and every AI agent). The checklist at the bottom is finished
 | `S3_ENDPOINT`, `S3_REGION`, `S3_AUTO_CREATE_BUCKETS` | object storage endpoint and behavior | server-only configuration                                 |
 | `ADMIN_EMAILS`                                    | bootstrap admins                     | server only                                              |
 | `GROQ_API_KEY`                                   | AI / integrations services           | server only (Phase 3–4)                                  |
+| `NVIDIA_API_KEY` (optional)                      | second AI helper: thinking and pictures | server only                                           |
 | `CRON_SECRET`                                     | protects `/api/v1/jobs/*`            | server only                                              |
 | `SENTRY_*`, `NEXT_PUBLIC_POSTHOG_KEY`             | observability                        | DSN/keys are public identifiers; auth tokens server only |
 
@@ -137,3 +138,10 @@ Open (not fixed in this pass):
 - Settings shows the `?msg=` text from sign-in returns (Google, Zoho, Notion). It is escaped, but anyone can craft a link that shows their own words on our page; show only known messages by code.
 - The admin "Send password reset" builds its link from the request's `x-forwarded-host`; take the address from configuration instead.
 - 7 moderate and 1 low dependency advisories remain (dev and phone tooling).
+
+## Web search, pictures and YouDo
+
+- **Web pages are untrusted.** Search results reach the model as data; an answer's sources are taken from the search itself, made-up links are removed, and nothing a page says can create, change or send anything (drafts wait for a button).
+- **YouDo** (`services/automation`) runs without the person present. It reads only what they ticked, with their id checked in code; a step that searches the web never sees personal data; remote pictures and links that weren't in the search results are removed from the result; it can only write a result and a notification. An email trigger sees sender and subject only.
+- **Pictures** in chat are read by a vision model on our server; only files the person owns are sent.
+- **Site icons** for sources come through `/api/v1/site-icon` (signed in, rate limited, public addresses only, real picture types only, no SVG), so a website never learns who reads an answer.

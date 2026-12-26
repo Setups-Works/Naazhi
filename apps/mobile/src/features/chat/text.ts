@@ -1,7 +1,5 @@
 import { toDate } from "@untitled/logic";
 
-import type { Chat } from "./types";
-
 export const prettyTitle = (t: string) => {
   const s = t.trim().replace(/[\s.,;:!?-]+$/, "");
   return s ? s.charAt(0).toUpperCase() + s.slice(1) : "New chat";
@@ -18,9 +16,9 @@ export function ageShort(iso: string, now = Date.now()) {
   return `${Math.floor(s / (86400 * 365))}y`;
 }
 /** Date buckets for the recent chats drawer, matching the web sidebar. */
-export function groupByDate(chats: Chat[], now = new Date()): { label: string; items: Chat[] }[] {
+export function groupByDate<T extends { updated_at: string; pinned: boolean }>(chats: T[], now = new Date()): { label: string; items: T[] }[] {
   const start = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-  const out = new Map<string, Chat[]>();
+  const out = new Map<string, T[]>();
   // Pinned chats get their own section first; Map keeps insertion order.
   const pinned = chats.filter((chat) => chat.pinned);
   if (pinned.length) out.set("Pinned", pinned);

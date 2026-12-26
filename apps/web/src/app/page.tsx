@@ -17,9 +17,11 @@ import DesktopDownloadButton from "../components/site/home/DesktopDownloadButton
 import Integrations, { IntegrationsTicker } from "../components/site/home/Integrations";
 import Pro from "../components/site/home/Pro";
 import Shortcuts from "../components/site/home/Shortcuts";
+import Thinking from "../components/site/home/Thinking";
 import Upcoming from "../components/site/home/Upcoming";
 import Story from "../components/site/home/Story";
 import Trust from "../components/site/home/Trust";
+import Widgets from "../components/site/home/Widgets";
 import WhatsNew from "../components/site/home/WhatsNew";
 import AuthLink from "../components/auth/AuthLink";
 import { buttonClass, Kicker, Lead, Section } from "../components/site/ui";
@@ -70,7 +72,9 @@ export default function Page() {
       <Hero desktop={<DesktopDownloadButton />} />
       <IntegrationsTicker />
       <Story />
+      <Widgets />
       <Collaboration />
+      <Thinking />
       <HealthConnect />
       <Capabilities />
       <Upcoming />

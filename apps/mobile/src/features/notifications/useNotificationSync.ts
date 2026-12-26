@@ -1,13 +1,17 @@
+import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import * as Notifications from "expo-notifications";
 import { router } from "expo-router";
 import { useEffect, useRef } from "react";
 import { AppState, Platform } from "react-native";
 
+import { runAction } from "./actions";
 import { REPLAN_MIN_MS } from "./constants";
 import { readPrefs } from "./prefs";
 import { registerPush } from "./push";
 import { replanReminders, clearReminders } from "./reminders";
 import { configureNotifications, permissionGranted } from "./setup";
+import { useRuntimePrefs } from "@/lib/preferences";
+import { qk } from "@/lib/queryKeys";
 
 let lastReplan = 0;
 let replanNow: (() => void) | null = null;
@@ -15,15 +19,22 @@ let replanNow: (() => void) | null = null;
 /** Plans the phone's reminders again now (after a to-do is saved, so a new reminder time takes effect without reopening the app). */
 export const requestReplan = () => replanNow?.();
 
-/** The screen a tap asked for, kept until the navigator can show it (a tap that launches the app arrives before any screen exists). */
-let waiting: string | null = null;
+/** The tap itself, kept until the navigator can show it (a tap that launches the app arrives before any screen exists). */
+let waiting: Notifications.NotificationResponse | null = null;
 
-/** A tapped notification names a screen (an in-app path set by the server or the reminder planner); `go` opens it or holds it. */
-function open(response: Notifications.NotificationResponse | null, go: boolean) {
-  const url = response?.notification.request.content.data?.url;
+/**
+ * A button on a to-do's notification finishes or snoozes it; a tap opens the screen it names (an in-app path set by the server or the
+ * reminder planner). If finishing fails, the to-do opens so the person sees it is still there.
+ */
+async function handle(response: Notifications.NotificationResponse, qc: QueryClient) {
+  const handled = await runAction(response, () => {
+    void qc.invalidateQueries({ queryKey: qk.tasks });
+    requestReplan();
+  }).catch(() => false);
+  if (handled) return;
+  const url = response.notification.request.content.data?.url;
   if (typeof url !== "string" || !url.startsWith("/") || url.startsWith("//")) return;
-  if (go) router.push(url as never);
-  else waiting = url;
+  router.push(url as never);
 }
 
 /**
@@ -32,6 +43,9 @@ function open(response: Notifications.NotificationResponse | null, go: boolean) 
  * Mount once, near the root.
  */
 export function useNotificationSync(userId: string | null, ready = true) {
+  const qc = useQueryClient();
+  const { reminders } = useRuntimePrefs();
+  const timing = JSON.stringify(reminders);
   const canOpen = ready && userId !== null;
   const canOpenRef = useRef(canOpen);
   useEffect(() => {
@@ -41,19 +55,31 @@ export function useNotificationSync(userId: string | null, ready = true) {
   useEffect(() => {
     if (Platform.OS === "web") return;
     void configureNotifications();
-    open(Notifications.getLastNotificationResponse(), false);
-    const tap = Notifications.addNotificationResponseReceivedListener((r) => open(r, canOpenRef.current));
+    waiting = Notifications.getLastNotificationResponse();
+    // Handled now, so reopening the app doesn't run the same button again.
+    if (waiting) Notifications.clearLastNotificationResponse();
+    const tap = Notifications.addNotificationResponseReceivedListener((r) => {
+      if (canOpenRef.current) void handle(r, qc);
+      else waiting = r;
+    });
     return () => tap.remove();
-  }, []);
+  }, [qc]);
 
   // Signed in and the screens are up: open what a tap asked for while the app was starting (or signed out).
   useEffect(() => {
     if (!canOpen || !waiting) return;
-    const url = waiting;
-    waiting = null;
-    const timer = setTimeout(() => router.push(url as never), 100);
+    const response = waiting;
+    const timer = setTimeout(() => {
+      waiting = null;
+      void handle(response, qc);
+    }, 100);
     return () => clearTimeout(timer);
-  }, [canOpen]);
+  }, [canOpen, qc]);
+
+  // The times were changed, here or on another device, or have just arrived with the account.
+  useEffect(() => {
+    if (canOpen) requestReplan();
+  }, [canOpen, timing]);
 
   useEffect(() => {
     if (Platform.OS === "web") return;

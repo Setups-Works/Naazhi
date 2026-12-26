@@ -11,11 +11,11 @@ import { arr, obj, str } from "./json";
 const PAGE = 250;
 const MAX_EVENTS = 2500;
 const YEAR_MS = 365 * 24 * 3_600_000;
-const URL_BASE = "https://www.googleapis.com/calendar/v3/calendars/primary/events";
+export const EVENTS_URL = "https://www.googleapis.com/calendar/v3/calendars/primary/events";
 const DAY_MS = 86_400_000;
 
 /** Google's end date of an all-day event is the day after its last day; the calendar here stores the last day. */
-const dayBefore = (date: string) => new Date(Date.parse(`${date}T00:00:00Z`) - DAY_MS).toISOString().slice(0, 10);
+export const dayBefore = (date: string) => new Date(Date.parse(`${date}T00:00:00Z`) - DAY_MS).toISOString().slice(0, 10);
 
 export async function listGoogleCalendarEvents(userId: string): Promise<{ events: ImportedGoogleEvent[]; truncated: boolean }> {
   const now = Date.now();
@@ -33,7 +33,7 @@ export async function listGoogleCalendarEvents(userId: string): Promise<{ events
       fields: "nextPageToken,items(id,status,summary,description,location,start,end)",
     });
     if (pageToken) params.set("pageToken", pageToken);
-    const data = await googleApi(userId, "googlecalendar", `${URL_BASE}?${params}`);
+    const data = await googleApi(userId, "googlecalendar", `${EVENTS_URL}?${params}`);
     for (const raw of arr(data.items)) {
       const e = obj(raw);
       const start = obj(e.start);

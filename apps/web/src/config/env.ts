@@ -109,6 +109,10 @@ export function serverEnv() {
       .map((e) => e.trim().toLowerCase())
       .filter(Boolean),
     groqApiKey: optional("GROQ_API_KEY"),
+    /** Optional second AI (build.nvidia.com): longer thinking, pictures, and a stand-in when the first is at its limit. */
+    nvidiaApiKey: process.env.NVIDIA_API_KEY?.trim() || undefined,
+    nvidiaThinkModel: process.env.NVIDIA_THINK_MODEL?.trim() || undefined,
+    nvidiaPhotoModel: process.env.NVIDIA_PHOTO_MODEL?.trim() || undefined,
     /** Composio, used only for Notion (Google connects through our own sign-in): one project API key for everyone; each person's connection is kept apart by their user id. */
     composio: { apiKey: optional("COMPOSIO_API_KEY") },
     /** Zoho ("Server-based Application" client from api-console.zoho.com). Without both values the Zoho connect button says it isn't set up. */

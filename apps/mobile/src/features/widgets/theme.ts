@@ -1,29 +1,16 @@
-import type { WidgetTheme } from "@untitled/logic";
-import { Appearance } from "react-native";
+import { WIDGET_TINTS, type WidgetTint } from "@untitled/logic/customWidgets";
 
 import { paletteFor, tintsFor } from "@/constants/theme";
 
-/**
- * The widgets' colours, built from the app's own design tokens in one place (widgets can't import tokens; the app hands them over).
- * Naazhi green (docs/BRAND.md) leads: tonal green containers for Today and Quick write, the same tints as the app for Health and Journal.
- * Built at draw time from the phone's light/dark setting, so a widget redrawn in the background still matches the system.
- */
-export function buildWidgetTheme(dark = Appearance.getColorScheme() === "dark"): WidgetTheme {
+/** The colours of one look, from the app's own design tokens (a widget can't import tokens; the app hands them over). */
+export type WidgetLook = { fg: string; muted: string; late: string; fill: string; onFill: string; button: string; card: Record<WidgetTint, string> };
+
+const look = (dark: boolean): WidgetLook => {
   const P = paletteFor(dark);
   const T = tintsFor(dark);
-  return {
-    page: P.page,
-    surface: P.surface,
-    fg: P.fg,
-    fgMuted: P.fgMuted,
-    fgSubtle: P.fgSubtle,
-    accent: P.brand,
-    onAccent: dark ? P.page : P.white,
-    tones: {
-      tasks: { bg: P.brandContainer, fg: P.onBrandContainer },
-      quick: { bg: P.brandContainer, fg: P.onBrandContainer },
-      health: { bg: T.mint.bg, fg: T.mint.fg },
-      journal: { bg: T.violet.bg, fg: T.violet.fg },
-    },
-  };
-}
+  return { fg: P.fg, muted: P.fgMuted, late: P.clayFg, fill: P.fillDark, onFill: P.onDark, button: P.surface, card: Object.fromEntries(WIDGET_TINTS.map((t) => [t, T[t].bg])) as Record<WidgetTint, string> };
+};
+
+/** Both looks go along, so a widget follows the phone from light to dark by itself. */
+export const widgetLooks = () => ({ light: look(false), dark: look(true) });
+export type WidgetLooks = ReturnType<typeof widgetLooks>;

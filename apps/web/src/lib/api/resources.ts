@@ -37,16 +37,23 @@ const noteRow = z.object({
   sort_order: z.number(),
   color: tone.nullable(),
   attachments: z.array(attachment),
+  folder_id: z.string().uuid().nullable(),
+  labels: z.array(z.string()),
   created_at: z.string(),
   updated_at: z.string(),
 });
-const noteCreate = z.object({
-  title: z.string().max(200).default(""),
-  body: z.string().max(100_000).default(""),
+// The `…Fields` shapes carry no defaults: Zod fills `.default()` in even under `.partial()`, so building an update from a create
+// schema would blank every text the PATCH left out (pinning a note erased it). Defaults belong to the create schemas only.
+const noteFields = z.object({
+  title: z.string().max(200),
+  body: z.string().max(100_000),
   category: z.string().max(60).optional(),
   pinned: z.boolean().optional(),
   color: tone.nullable().optional(),
+  folder_id: z.string().uuid().nullable().optional(),
+  labels: z.array(z.string().trim().min(1).max(30)).max(20).optional(),
 });
+const noteCreate = noteFields.extend({ title: noteFields.shape.title.default(""), body: noteFields.shape.body.default("") });
 
 const taskRow = z.object({
   id: z.string().uuid(),
@@ -62,18 +69,22 @@ const taskRow = z.object({
   archived: z.boolean(),
   recurrence: recurrence.nullable(),
   remind_time: clock.nullable().optional(),
+  parent_id: z.string().uuid().nullable().optional(),
   created_at: z.string(),
 });
-const taskCreate = z.object({
+const taskFields = z.object({
   title: z.string().trim().min(1).max(300),
-  description: z.string().max(5000).default(""),
+  description: z.string().max(5000),
   priority: z.number().int().min(1).max(5).optional(),
   start_date: date.nullable().optional(),
   list_id: z.string().uuid().nullable().optional(),
   due_date: date.nullable().optional(),
   recurrence: recurrence.nullable().optional(),
   remind_time: clock.nullable().optional(),
+  /** Makes it a sub-task of another of the person's to-dos (the database checks whose it is). */
+  parent_id: z.string().uuid().nullable().optional(),
 });
+const taskCreate = taskFields.extend({ description: taskFields.shape.description.default("") });
 
 const journalRow = z.object({
   id: z.string().uuid(),
@@ -98,12 +109,12 @@ export const RESOURCES: ResourceDef[] = [
     table: "notes",
     tag: "Notes",
     singular: "note",
-    columns: "id,title,body,category,pinned,kind,sort_order,color,attachments,created_at,updated_at",
+    columns: "id,title,body,category,pinned,kind,sort_order,color,attachments,folder_id,labels,created_at,updated_at",
     order: [{ column: "updated_at", ascending: false }],
-    filters: { pinned: "boolean", category: "string" },
+    filters: { pinned: "boolean", category: "string", folder_id: "string" },
     row: noteRow,
     create: noteCreate,
-    update: noteCreate.partial().extend({ sort_order: z.number().optional(), attachments: z.array(attachment).optional() }),
+    update: noteFields.partial().extend({ sort_order: z.number().optional(), attachments: z.array(attachment).optional() }),
   },
   {
     key: "tasks",
@@ -111,12 +122,12 @@ export const RESOURCES: ResourceDef[] = [
     table: "tasks",
     tag: "To-do",
     singular: "to-do",
-    columns: "id,title,description,priority,list_id,due_date,start_date,remind_time,done,done_at,cancelled,archived,recurrence,created_at",
+    columns: "id,title,description,priority,list_id,due_date,start_date,remind_time,done,done_at,cancelled,archived,recurrence,parent_id,created_at",
     order: [{ column: "created_at", ascending: true }],
     filters: { done: "boolean", archived: "boolean", cancelled: "boolean", due_date: "date", list_id: "string" },
     row: taskRow,
     create: taskCreate,
-    update: taskCreate.partial().extend({
+    update: taskFields.partial().extend({
       done: z.boolean().optional(),
       done_at: z.string().nullable().optional(),
       cancelled: z.boolean().optional(),

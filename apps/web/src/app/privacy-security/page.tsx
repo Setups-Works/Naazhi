@@ -36,7 +36,7 @@ const access = [
   {
     what: "An AI provider",
     who: "Only what you send it",
-    note: "Nothing goes to a model you haven’t chosen. In AI-free mode nothing goes at all.",
+    note: "Messages go to the AI you chose. With our own AI, pictures and longer thinking may use a second provider. In AI-free mode nothing goes at all.",
   },
 ];
 
@@ -68,7 +68,7 @@ export default function Page() {
             {
               icon: faBan,
               t: "AI-free mode",
-              d: "Use AI when it helps, or keep the workspace fully AI-free. Nothing is sent to a model you haven’t chosen.",
+              d: "Use AI when it helps, or keep the workspace fully AI-free. With AI off, nothing is sent to any model.",
               tone: "clay",
             },
             {

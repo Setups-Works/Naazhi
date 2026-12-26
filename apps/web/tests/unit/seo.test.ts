@@ -123,13 +123,13 @@ describe("feature pages", () => {
 
   it("are linked from the footer", () => {
     const hrefs = FOOTER_COLS.flatMap((c) => c.links.map(([, h]) => h));
-    for (const h of ["/features/notes", "/features/tasks", "/features/journal", "/integrations", "/faq"]) expect(hrefs).toContain(h);
+    for (const h of [...FEATURE_ORDER.map((s) => FEATURE_PAGES[s].path), "/integrations", "/faq"]) expect(hrefs).toContain(h);
   });
 });
 
 describe("mega menu", () => {
   it("only shows app screens that exist, and links only to pages that exist in the sitemap or the home page sections", () => {
-    const items = [...MEGA.workspace, ...MEGA.featured];
+    const items = [...MEGA.workspace, ...MEGA.fresh, ...MEGA.featured];
     for (const src of [MEGA_DEFAULT_SHOT, ...items.flatMap((i) => (i.shot ? [i.shot] : []))]) {
       expect(existsSync(join(process.cwd(), "public", src)), src).toBe(true);
     }

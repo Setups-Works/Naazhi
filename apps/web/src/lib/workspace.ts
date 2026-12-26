@@ -58,6 +58,9 @@ export type Chat = {
   folder_id: string | null;
   last_read_at: string;
   share_token: string | null;
+  /** Set on a sub chat: the chat it belongs to, and the answer it started from. */
+  parent_id: string | null;
+  parent_message_id: string | null;
 };
 export type ChatFolder = { id: string; name: string };
 export type Message = { id: string; role: "user" | "assistant"; body: string; created_at: string; attachments: Attachment[] };

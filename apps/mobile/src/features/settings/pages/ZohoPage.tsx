@@ -1,7 +1,6 @@
-import { openWeb } from "@/lib/webSheet";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
-import { AppState, Pressable, View } from "react-native";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { Pressable, View } from "react-native";
 
 import { AppText } from "@/components/ui/AppText";
 import { AppLogo, type LogoName } from "@/components/ui/AppLogo";
@@ -10,12 +9,9 @@ import { Button } from "@/components/ui/Button";
 import { useConfirm } from "@/components/ui/Confirm";
 import { Icon, type IconName } from "@/components/ui/Icon";
 import { Palette, Radius, themedStyles } from "@/constants/theme";
-import { mobileEnv } from "@/config/env";
+import { useConnectZoho, useZohoStatus, ZOHO_KEY, type ZohoStatus } from "@/features/integrations/zoho";
 import { api, errorMessage } from "@/lib/api";
 import { Group, Row } from "./ui";
-
-type Status = { configured: boolean; connected: boolean; label: string | null; services: string[] };
-const KEY = ["zoho", "status"] as const;
 
 /** The services Naazhi can use, as on the web. Beta ones follow Zoho's documentation but start unticked. */
 const SERVICES: { group: string; items: { id: string; name: string; description: string; icon: IconName; beta?: boolean }[] }[] = [
@@ -46,32 +42,15 @@ const SERVICES: { group: string; items: { id: string; name: string; description:
 export function ZohoPage() {
   const qc = useQueryClient();
   const { ask, dialog } = useConfirm();
-  const status = useQuery({ queryKey: KEY, queryFn: async () => (await api.get<{ data: Status }>("/api/v1/integrations/zoho")).data });
+  const status = useZohoStatus();
   const all = SERVICES.flatMap((g) => g.items);
   const [picked, setPicked] = useState<Set<string>>(new Set(all.filter((s) => !s.beta).map((s) => s.id)));
   const [err, setErr] = useState("");
 
-  // Coming back from Zoho's page, the status is read again.
-  useEffect(() => {
-    const sub = AppState.addEventListener("change", (s) => s === "active" && void qc.invalidateQueries({ queryKey: KEY }));
-    return () => sub.remove();
-  }, [qc]);
-
-  const connect = useMutation({
-    mutationFn: async () => {
-      const { data } = await api.post<{ data: { url: string } }>("/api/v1/integrations/zoho/start", { services: [...picked] });
-      // The sign-in happens on Zoho's own page in a sheet; when it sends you back to Naazhi's Settings the sheet closes and the status is read again.
-      openWeb(data.url, {
-        title: "Zoho",
-        closeOn: (u) => !!mobileEnv.apiBaseUrl && u.startsWith(mobileEnv.apiBaseUrl) && /\/settings\/zoho/.test(u),
-        onClose: () => void qc.invalidateQueries({ queryKey: KEY }),
-      });
-    },
-    onError: (e) => setErr(errorMessage(e, "Couldn’t start the sign-in.")),
-  });
+  const connect = useConnectZoho();
   const disconnect = useMutation({
-    mutationFn: async () => (await api.delete<{ data: Status }>("/api/v1/integrations/zoho")).data,
-    onSuccess: (s) => qc.setQueryData(KEY, s),
+    mutationFn: async () => (await api.delete<{ data: ZohoStatus }>("/api/v1/integrations/zoho")).data,
+    onSuccess: (s) => qc.setQueryData(ZOHO_KEY, s),
     onError: (e) => setErr(errorMessage(e)),
   });
   const toggle = (id: string) =>
@@ -125,7 +104,7 @@ export function ZohoPage() {
           })}
         </Group>
       ))}
-      <Button title={s?.connected ? "Update with Zoho" : "Continue with Zoho"} icon="arrow-up-right-from-square" loading={connect.isPending} disabled={picked.size === 0 || (s ? !s.configured : true)} onPress={() => connect.mutate()} />
+      <Button title={s?.connected ? "Update with Zoho" : "Continue with Zoho"} icon="arrow-up-right-from-square" loading={connect.isPending} disabled={picked.size === 0 || (s ? !s.configured : true)} onPress={() => connect.mutate([...picked], { onError: (e) => setErr(errorMessage(e, "Couldn’t start the sign-in.")) })} />
       <AppText variant="small" color={Palette.fgFaint}>
         You sign in on Zoho’s own page, so Naazhi never sees your password. Beta services haven’t been tried on a live account yet, so they start unticked.
       </AppText>

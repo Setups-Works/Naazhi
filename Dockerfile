@@ -10,6 +10,8 @@ WORKDIR /app
 RUN corepack enable
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY scripts/ensure-pnpm-shim.mjs ./scripts/ensure-pnpm-shim.mjs
+# pnpm refuses to install without the patches the lockfile names.
+COPY patches ./patches
 COPY apps/web/package.json ./apps/web/package.json
 COPY apps/mobile/package.json ./apps/mobile/package.json
 COPY packages/api-client/package.json ./packages/api-client/package.json

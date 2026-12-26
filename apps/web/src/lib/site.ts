@@ -1,6 +1,11 @@
 import type { IconDefinition } from "@fortawesome/fontawesome-svg-core";
 import {
+  faBolt,
+  faCodeBranch,
+  faHeartPulse,
   faListCheck,
+  faTableColumns,
+  faWandMagicSparkles,
   faMagnifyingGlass,
   faCircleNodes,
   faNewspaper,
@@ -26,7 +31,7 @@ export const X_HANDLE = "@naazhiapp";
 export const X_URL = "https://x.com/naazhiapp";
 export const INSTAGRAM_URL = "https://www.instagram.com/naazhi.app/";
 
-/** The Android app's id (apps/mobile/app.json `android.package`) and the scheme its links use (`expo.scheme`). */
+/** The Android app's id (apps/mobile/app.json `android.package`) and a scheme its links use (`expo.scheme`). The older of the two on purpose: every installed version answers it, while `naazhi` needs a release after 9.5.0. */
 export const ANDROID_PACKAGE = "com.setupsworks.naazhi";
 export const ANDROID_APP_SCHEME = "untitled";
 
@@ -55,6 +60,12 @@ export const NAV_LINKS = [
 /** Flat list for the mobile menu */
 export const MENU: [string, string][] = [
   ["How it works", "/how-it-works"],
+  ["Widgets", "/features/widgets"],
+  ["YouDo automations", "/features/automations"],
+  ["Research and thinking", "/features/ai-research"],
+  ["Sub chats", "/features/sub-chats"],
+  ["Apps in chat", "/features/apps-in-chat"],
+  ["Health", "/features/health"],
   ["Universal Search", "/universal-search"],
   ["Context Graph", "/context-graph"],
   ["Daily Brief", "/daily-brief"],
@@ -84,6 +95,11 @@ export const FOOTER_COLS: { title: string; links: [string, string][] }[] = [
   {
     title: "Features",
     links: [
+      ["Widgets", "/features/widgets"],
+      ["YouDo automations", "/features/automations"],
+      ["Research and thinking", "/features/ai-research"],
+      ["Sub chats", "/features/sub-chats"],
+      ["Apps in chat", "/features/apps-in-chat"],
       ["Universal Search", "/universal-search"],
       ["Context Graph", "/context-graph"],
       ["Daily Brief", "/daily-brief"],
@@ -96,6 +112,7 @@ export const FOOTER_COLS: { title: string; links: [string, string][] }[] = [
       ["Notes", "/features/notes"],
       ["Tasks", "/features/tasks"],
       ["Journal", "/features/journal"],
+      ["Health", "/features/health"],
       ["A tour of the app", "/#tour"],
       ["Integrations", "/integrations"],
       ["Get the Android app", "/download"],
@@ -152,12 +169,20 @@ export type MegaItem = {
 export const MEGA_DEFAULT_SHOT = "/mobile/home-2.png";
 
 /** Content of the "Features" mega menu */
-export const MEGA: { featured: MegaItem[]; workspace: MegaItem[]; explore: MegaItem[] } = {
+export const MEGA: { fresh: MegaItem[]; featured: MegaItem[]; workspace: MegaItem[]; explore: MegaItem[] } = {
+  fresh: [
+    { href: "/features/widgets", t: "Widgets", d: "Made with a sentence", icon: faTableColumns, shot: "/mobile/widgets.png" },
+    { href: "/features/automations", t: "YouDo automations", d: "Ask once, and it runs on time", icon: faBolt, shot: "/mobile/youdo.png" },
+    { href: "/features/ai-research", t: "Research", d: "Hard questions, with sources", icon: faWandMagicSparkles, shot: "/mobile/research.png" },
+    { href: "/features/sub-chats", t: "Sub chats", d: "Ask on the side, keep your place", icon: faCodeBranch, shot: "/mobile/sub-chat.png" },
+    { href: "/features/apps-in-chat", t: "Apps in chat", d: "Google and Zoho, right there", icon: faPlug, shot: "/mobile/apps-in-chat.png" },
+    { href: "/features/health", t: "Health", d: "Steps and sleep in two rings", icon: faHeartPulse, shot: "/mobile/health-2.png" },
+  ],
   featured: [
     {
       href: "/universal-search",
       t: "Universal Search",
-      d: "Find anything across notes, tasks, mail and meetings from one box.",
+      d: "Find anything from one box",
       icon: faMagnifyingGlass,
       tone: "blue",
       kind: "search",
@@ -166,7 +191,7 @@ export const MEGA: { featured: MegaItem[]; workspace: MegaItem[]; explore: MegaI
     {
       href: "/context-graph",
       t: "Context Graph",
-      d: "See how your notes, threads, meetings and tasks connect.",
+      d: "See how your work connects",
       icon: faCircleNodes,
       tone: "violet",
       kind: "graph",
@@ -175,7 +200,7 @@ export const MEGA: { featured: MegaItem[]; workspace: MegaItem[]; explore: MegaI
     {
       href: "/daily-brief",
       t: "Daily Brief",
-      d: "Start the day with events, tasks and mail on one page.",
+      d: "Start knowing what matters",
       icon: faNewspaper,
       tone: "amber",
       kind: "brief",
@@ -186,9 +211,9 @@ export const MEGA: { featured: MegaItem[]; workspace: MegaItem[]; explore: MegaI
     { href: "/features/journal", t: "Journal", d: "A private record of your days", icon: faBookOpen, shot: "/mobile/journal-2.png" },
     { href: "/features/notes", t: "Notes", d: "Think, write and organize", icon: faPenToSquare, shot: "/mobile/notes-2.png" },
     { href: "/features/tasks", t: "Tasks", d: "Plan your day, then do it", icon: faListCheck, shot: "/mobile/todo-2.png" },
-    { href: "/#workspace", t: "Email", d: "Gmail from chat today, threads next", icon: faEnvelope },
+    { href: "/#workspace", t: "Email", d: "In chat today, threads next", icon: faEnvelope },
     { href: "/#workspace", t: "Calendar", d: "One view of your time", icon: faCalendarDays, shot: "/mobile/calendar.png" },
-    { href: "/#workspace", t: "Meetings", d: "Capture, transcribe, follow through, on the way", icon: faMicrophone },
+    { href: "/#workspace", t: "Meetings", d: "Capture and follow up, on the way", icon: faMicrophone },
     { href: "/integrations", t: "Integrations", d: "Connect the tools you use", icon: faPlug, shot: "/mobile/connect.png" },
   ],
   explore: [

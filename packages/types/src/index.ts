@@ -295,7 +295,7 @@ export type DeviceLoginPoll = { status: "pending" | "connected" | "expired" };
 
 /* ---------- notification inbox ---------- */
 
-export type NotificationKind = "admin" | "invite" | "reader";
+export type NotificationKind = "admin" | "invite" | "reader" | "youdo";
 
 export type AppNotification = {
   id: string;

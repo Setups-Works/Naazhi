@@ -9,16 +9,18 @@ export default function ChatToolCalls({
   proposals,
   messageId,
   chatId,
+  onAsk,
 }: {
   shows: ShowItem[];
   proposals: ChatProposal[];
   messageId: string;
   chatId: string;
+  onAsk?: (text: string) => void;
 }) {
   return (
     <>
       {shows.length > 0 && <ShownItems shows={shows} />}
-      {proposals.length > 0 && <ChatActionProposal proposals={proposals} messageId={messageId} chatId={chatId} />}
+      {proposals.length > 0 && <ChatActionProposal proposals={proposals} messageId={messageId} chatId={chatId} onAsk={onAsk} />}
     </>
   );
 }

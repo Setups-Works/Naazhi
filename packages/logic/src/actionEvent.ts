@@ -7,7 +7,7 @@ export type ActionEvent = { name: string; params: Record<string, string | number
 
 /** The fixed folder names under /api/v1. Anything else in a path (ids, tokens, file names) is dropped. */
 const WORDS = new Set(
-  "account actions admin ai ai-key all apply attachments authorize billing calendar cancel campaigns chat chatgpt chats checkout composio confirm connections continue conversation country days db desktop-auth desktop-link devices enable entries feeds health import integrations invites invoices items journal key link members memory note notes notifications notion pages pause plan poll preferences read read-all refresh remove resume rss settings share shared-chats shared-journal-invites shared-journals sign start status storage targets tasks topup unsubscribe web zoho".split(" "),
+  "account actions admin ai ai-key all apply attachments authorize billing calendar cancel campaigns chat chatgpt chats checkout complete composio confirm connections continue conversation country days db desktop-auth desktop-link devices enable entries feeds health import integrations invites invoices items journal key link members memory note notes notifications notion pages pause plan poll preferences read read-all refresh remove resume rss settings share shared-chats shared-journal-invites shared-journals sign start status storage targets tasks topup unsubscribe web zoho".split(" "),
 );
 /** Housekeeping the app does by itself, not something a person did. */
 const SKIP = /^\/?api\/v1\/(visits|acquisition|realtime|auth-config|storage\/sign|desktop-auth)(\/|$|\?)/;

@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Naazhi 10.0.0, what's new</title>
+<!-- Same look as whats-new-9-0-0, with the app on a phone. whats-new.html?size=story|portrait|square. Rendered by render.cjs. -->
+<style>
+  @font-face { font-family: "Instrument Serif"; src: url("../whats-new-9-0-0/assets/InstrumentSerif-Regular.ttf"); }
+  @font-face { font-family: "Geist"; src: url("../whats-new-9-0-0/assets/Geist-Regular.ttf"); font-weight: 400; }
+  @font-face { font-family: "Geist"; src: url("../whats-new-9-0-0/assets/Geist-Medium.ttf"); font-weight: 500; }
+  @font-face { font-family: "Geist"; src: url("../whats-new-9-0-0/assets/Geist-SemiBold.ttf"); font-weight: 600; }
+  :root { --white: #ffffff; --ink: #242424; --ink-2: #5c5c5c; --ink-3: #707070; --green: #235340; --line: #e6e6e6; --tile: #f4f3ee; }
+  * { box-sizing: border-box; margin: 0; }
+  body { font-family: "Geist", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  .slide { position: relative; width: 1080px; overflow: hidden; background: var(--white); color: var(--ink); }
+  .story { height: 1920px; } .portrait { height: 1350px; } .square { height: 1080px; }
+  .lockup { position: absolute; left: 72px; display: flex; align-items: center; gap: 16px; font-family: "Instrument Serif", serif; font-size: 46px; letter-spacing: -0.02em; line-height: 1; }
+  .lockup img { height: 60px; width: 60px; object-fit: contain; }
+  .copy { position: absolute; left: 72px; width: 610px; }
+  .eyebrow { display: block; font-size: 26px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: var(--green); margin-bottom: 20px; }
+  .ver { font-weight: 600; font-size: 196px; line-height: 0.95; letter-spacing: -0.065em; color: var(--green); margin-left: -8px; white-space: nowrap; }
+  h1 { margin-top: 28px; font-weight: 600; font-size: 88px; line-height: 1.04; letter-spacing: -0.035em; }
+  h1 em { font-style: italic; color: var(--ink-2); white-space: nowrap; }
+  .phone { position: absolute; aspect-ratio: 1419 / 2796; filter: drop-shadow(0 24px 40px #00000026); }
+  .phone .shot { position: absolute; top: 4.29%; left: 8.46%; width: 83.02%; height: 91.32%; border-radius: 12% / 5.5%; object-fit: cover; object-position: top; }
+  .phone .frame { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .list { position: absolute; left: 72px; right: 72px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .row { display: flex; align-items: center; gap: 18px; padding: 0 18px; border: 2px solid var(--line); border-radius: 26px; background: var(--white); }
+  .tile { flex: none; width: 58px; height: 58px; border-radius: 17px; background: var(--tile); display: grid; place-items: center; color: var(--green); }
+  .tile svg { width: 31px; height: 31px; }
+  .row b { display: block; font-size: 28px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.15; white-space: nowrap; }
+  .row span { display: block; margin-top: 3px; font-size: 22px; color: var(--ink-3); line-height: 1.2; white-space: nowrap; }
+  .foot { position: absolute; left: 72px; right: 72px; display: flex; flex-direction: column; gap: 8px; }
+  .foot b { font-size: 34px; font-weight: 600; letter-spacing: -0.02em; }
+  .foot span { font-size: 28px; color: var(--ink-3); }
+
+  .story .lockup { top: 220px; } .story .copy { top: 334px; } .story .phone { right: 72px; top: 216px; width: 376px; }
+  .story .list { top: 1000px; grid-auto-rows: 98px; } .story .foot { top: 1684px; }
+  .portrait .lockup { top: 60px; } .portrait .copy { top: 156px; } .portrait .phone { right: 72px; top: 52px; width: 306px; }
+  .portrait .ver { font-size: 180px; } .portrait h1 { font-size: 76px; margin-top: 20px; }
+  .portrait .list { top: 686px; grid-auto-rows: 82px; gap: 10px; } .portrait .foot { top: 1256px; } .portrait .foot span, .square .foot span { display: none; }
+  .portrait .row { border-radius: 22px; } .portrait .tile { width: 52px; height: 52px; }
+  .square .lockup { top: 52px; } .square .copy { top: 134px; } .square .phone { right: 72px; top: 48px; width: 262px; }
+  .square .ver { font-size: 160px; } .square .eyebrow { margin-bottom: 14px; font-size: 24px; } .square h1 { font-size: 66px; margin-top: 16px; }
+  .square .list { top: 592px; grid-template-columns: repeat(3, 1fr); grid-auto-rows: 78px; gap: 10px; } .square .row { padding: 0 12px; gap: 12px; border-radius: 20px; }
+  .square .row span { display: none; } .square .row b { font-size: 25px; } .square .tile { width: 48px; height: 48px; border-radius: 14px; } .square .tile svg { width: 26px; height: 26px; }
+  .square .foot { top: 976px; }
+</style>
+</head>
+<body>
+<section class="slide" id="slide">
+  <div class="lockup"><img src="../../../apps/web/public/brand/naazhi-mark.png" alt="" />Naazhi</div>
+  <div class="copy">
+    <span class="eyebrow">What’s new</span>
+    <div class="ver">10.0.0</div>
+    <h1>Say it once.<br><em>It’s done.</em></h1>
+  </div>
+  <div class="phone"><img class="shot" src="../../../apps/web/public/mobile/widgets.png" alt="" /><img class="frame" src="../../../apps/web/public/mobile/iphone-frame.png" alt="" /></div>
+  <div class="list" id="list"></div>
+  <div class="foot"><b>Start free at naazhi.app</b><span>On the web, Android, Mac and Windows · @naazhiapp</span></div>
+</section>
+<script>
+  const ROWS = [
+    ["Widgets", "Made with one sentence", '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/>'],
+    ["YouDo", "Ask once, it runs on time", '<path d="M4 14a1 1 0 0 1-.8-1.6L13 2l-2 8h9a1 1 0 0 1 .8 1.6L11 22l2-8Z"/>'],
+    ["Apps in chat", "Google and Zoho, right there", '<path d="M12 22v-5M9 8V2M15 8V2M18 8v5a6 6 0 0 1-12 0V8Z"/>'],
+    ["Think longer", "More time for hard questions", '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'],
+    ["Web search", "With sources you can check", '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>'],
+    ["Sub chats", "Side questions, on the side", '<path d="M6 3v12"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 0 1-9 9"/>'],
+    ["New Health", "Steps and sleep in two rings", '<path d="M19 14c1.500-1.500 3-3.200 3-5.500A5.500 5.500 0 0 0 12 5 5.500 5.500 0 0 0 2 8.500c0 2.300 1.500 4 3 5.500l7 7Z"/>'],
+    ["Ask a photo", "Receipts, notes, whiteboards", '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.100-3.100a2 2 0 0 0-2.800 0L6 21"/>'],
+    ["Story sorting", "To journal, notes and to-dos", '<path d="m3 7 2 2 4-4M3 17l2 2 4-4M13 6h8M13 12h8M13 18h8"/>'],
+    ["Edit from chat", "Change or delete, you approve", '<path d="M12 20h9"/><path d="M16.400 3.600a2.100 2.100 0 1 1 3 3L7 19l-4 1 1-4Z"/>'],
+    ["Email drafts", "Edit before anything is sent", '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/>'],
+    ["Reminders", "Done or later, from the alert", '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.300 21a2 2 0 0 0 3.400 0"/>'],
+  ];
+  const size = new URLSearchParams(location.search).get("size");
+  document.getElementById("slide").classList.add(["portrait", "square"].includes(size) ? size : "story");
+  document.getElementById("list").innerHTML = ROWS.map(([t, d, p]) => `<div class="row"><div class="tile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${p}</svg></div><div><b>${t}</b><span>${d}</span></div></div>`).join("");
+</script>
+</body>
+</html>

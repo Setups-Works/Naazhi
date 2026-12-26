@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { cleanReminderSettings, DEFAULT_REMINDER_SETTINGS } from "./reminderSettings";
 import { planReminders, type ReminderInput } from "./reminders";
 
 const task = (title: string, due: string | null, over: Partial<{ done: boolean; remind_time: string | null; start_date: string | null }> = {}) => ({ title, due_date: due, done: false, cancelled: false, archived: false, ...over });
@@ -10,9 +11,8 @@ const base: ReminderInput = {
   entryDates: [],
   events: [],
   on: { tasks: true, journal: true, events: true },
-  hours: { tasks: 8, journal: 21 },
+  settings: { ...DEFAULT_REMINDER_SETTINGS, leadMinutes: 15 },
   days: 3,
-  leadMinutes: 15,
   max: 50,
 };
 
@@ -27,7 +27,7 @@ describe("planReminders", () => {
   });
 
   it("reminds 10 minutes before and on the time, and only on the time when the earlier alert has passed", () => {
-    const at = (remind_time: string) => planReminders({ ...base, leadMinutes: 10, tasks: [task("Call", "2026-11-10", { remind_time })] }).filter((x) => x.title === "Call");
+    const at = (remind_time: string) => planReminders({ ...base, settings: DEFAULT_REMINDER_SETTINGS, tasks: [task("Call", "2026-11-10", { remind_time })] }).filter((x) => x.title === "Call");
     expect(at("14:30").map((x) => x.at)).toEqual([new Date(2026, 10, 10, 14, 20).getTime(), new Date(2026, 10, 10, 14, 30).getTime()]);
     expect(at("14:30").map((x) => x.body)).toEqual(["Due in 10 minutes, at 2:30 PM", "Due now · 2:30 PM"]);
     expect(at("10:05").map((x) => x.body)).toEqual(["Due now · 10:05 AM"]);
@@ -71,5 +71,41 @@ describe("planReminders", () => {
   it("respects the switches and the maximum", () => {
     expect(planReminders({ ...base, on: { tasks: false, journal: false, events: false } })).toEqual([]);
     expect(planReminders({ ...base, days: 7, max: 2 })).toHaveLength(2);
+  });
+
+  const plan = (settings: object, over: Partial<ReminderInput> = {}) => planReminders({ ...base, ...over, settings: cleanReminderSettings(settings) });
+  const at = (day: number, h: number, m = 0) => new Date(2026, 10, day, h, m).getTime();
+
+  it("uses the chosen times and early alert", () => {
+    const r = plan({ summaryTime: "06:45", journalTime: "22:15", leadMinutes: 60 }, { tasks: [task("Flight", "2026-11-11", { remind_time: "14:00" })] });
+    expect(r.filter((x) => x.kind === "journal")[0]!.at).toBe(at(10, 22, 15));
+    expect(r.find((x) => x.title === "1 to-do for today")!.at).toBe(at(11, 6, 45));
+    expect(r.filter((x) => x.title === "Flight").map((x) => [x.at, x.body])).toEqual([[at(11, 13), "Due in 1 hour, at 2:00 PM"], [at(11, 14), "Due now · 2:00 PM"]]);
+    expect(plan({ leadMinutes: 0 }, { tasks: [task("Flight", "2026-11-11", { remind_time: "14:00" })] }).filter((x) => x.title === "Flight")).toHaveLength(1);
+  });
+
+  it("keeps quiet hours over midnight, except for a to-do with a set time", () => {
+    const events = [{ id: "e", title: "Late call", start_at: new Date(2026, 10, 10, 23, 0).toISOString(), all_day: false }];
+    const r = plan({ quiet: true, quietFrom: "20:00", quietTo: "09:00" }, { events, tasks: [task("Pill", "2026-11-10", { remind_time: "23:30" })] });
+    expect(new Set(r.map((x) => x.title))).toEqual(new Set(["Pill"]));
+  });
+
+  it("adds the evening check and the weekly review only when they are on", () => {
+    const tasks = [task("Report", "2026-11-10"), task("Dentist", "2026-11-17")];
+    expect(plan({}, { tasks }).some((x) => x.title.includes("still open") || x.title === "Plan your week")).toBe(false);
+    const r = plan({ evening: true, weekly: true }, { tasks, days: 7 });
+    expect(r.find((x) => x.title === "1 to-do still open today")!.at).toBe(at(10, 18));
+    const week = r.find((x) => x.title === "Plan your week")!; // 15 Nov 2026 is a Sunday
+    expect([week.at, week.body]).toEqual([at(15, 17), "1 to-do is due: Dentist"]);
+  });
+
+  it("names the to-do on a timed reminder and leaves sub-tasks out of the counts", () => {
+    const r = plan({}, { tasks: [{ ...task("Trip", "2026-11-11", { remind_time: "14:00" }), id: "t1" }, { ...task("Pack", "2026-11-11"), id: "t2", parent_id: "t1" }] });
+    expect(r.filter((x) => x.urgent).every((x) => x.taskId === "t1")).toBe(true);
+    expect(r.some((x) => x.title === "1 to-do for today")).toBe(true);
+  });
+
+  it("falls back to the defaults for anything malformed", () => {
+    expect(cleanReminderSettings({ summaryTime: "25:00", leadMinutes: 7, quiet: "yes" })).toEqual(DEFAULT_REMINDER_SETTINGS);
   });
 });

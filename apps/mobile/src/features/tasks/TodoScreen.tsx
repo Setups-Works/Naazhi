@@ -1,5 +1,5 @@
 import { applyOpts, DEFAULT_OPTS, emptyDraft, inView, isOverdue, VIEW_TITLES, type ViewKey, type ViewOpts } from "@untitled/logic";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Alert, Pressable, View } from "react-native";
 
@@ -18,7 +18,7 @@ import { EmptyState, ErrorState, LoadingState } from "@/components/ui/States";
 import { TextField } from "@/components/ui/TextField";
 import { Palette, Radius, themedStyles } from "@/constants/theme";
 import { errorMessage } from "@/lib/api";
-import { isoDate } from "@untitled/logic";
+import { useToday } from "@/lib/useToday";
 import type { Task } from "@untitled/types";
 import { useAppState } from "@/providers/AppState";
 
@@ -29,14 +29,23 @@ const NEW_LIST = "__new";
 /** `edges` lets a parent (the To-do / Notes pager) own the top inset. */
 export function TodoScreen({ edges }: { edges?: ("top" | "bottom" | "left" | "right")[] } = {}) {
   const { preferences, preferencesReady } = useAppState();
-  const today = useMemo(() => isoDate(), []);
+  const today = useToday();
   const tasksQ = useTasks();
   const listsQ = useTaskLists();
   const toggle = useToggleTask();
   const { add, archiveCompleted, remove } = useTaskActions(today);
   const listActions = useListActions();
   const { ask, dialog } = useConfirm();
+  /** A link can ask for a view (`v`); `n` changes with every press, so the same link works twice. */
+  const { v: asked, n: askedAt } = useLocalSearchParams<{ v?: string; n?: string }>();
   const [view, setView] = useState<ViewKey>("today");
+  // Opened by a link that names a view: the preferred first view must not replace it.
+  const askedFirst = useRef(!!asked);
+  const [answered, setAnswered] = useState<string>();
+  if (asked && askedAt !== answered) {
+    setAnswered(askedAt);
+    if (SMART.includes(asked as ViewKey)) setView(asked as ViewKey);
+  }
   const [opts, setOpts] = useState<ViewOpts>(DEFAULT_OPTS);
   const [title, setTitle] = useState("");
   const [error, setError] = useState("");
@@ -47,6 +56,7 @@ export function TodoScreen({ edges }: { edges?: ("top" | "bottom" | "left" | "ri
   useEffect(() => {
     if (!preferencesReady || appliedStartView.current) return;
     appliedStartView.current = true;
+    if (askedFirst.current) return;
     setView(preferences.todoView);
   }, [preferences.todoView, preferencesReady]);
 

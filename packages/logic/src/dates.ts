@@ -20,6 +20,20 @@ export function calendarFor(today: string) {
   return `Today is ${name(today)} ${today} (the user's local date). The coming days: ${next.join(", ")}. Always take dates from this list when the user names a weekday or a relative day.`;
 }
 
+const WEEKDAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
+
+/**
+ * The day meant by a weekday name ("fri", "Friday"). `date` is kept when it is a coming day that falls on that weekday ("Friday next
+ * week"); otherwise it is the next such day after today. Undefined when the name isn't a weekday.
+ */
+export function onWeekday(weekday: string, date: string | null, today: string): string | undefined {
+  const want = WEEKDAYS.indexOf(weekday.trim().slice(0, 3).toLowerCase());
+  if (want < 0) return undefined;
+  const of = (iso: string) => new Date(`${iso}T00:00:00Z`).getUTCDay();
+  if (date && date > today && of(date) === want) return date;
+  return addDays(today, (want - of(today) + 7) % 7 || 7);
+}
+
 export const greeting = (d = new Date()) => {
   const h = d.getHours();
   return h < 5 ? "Good night" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";

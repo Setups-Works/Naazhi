@@ -54,18 +54,28 @@ import {
 } from "./kit";
 import ShareDialog from "./ShareDialog";
 import ConnectAiDialog from "./ConnectAiDialog";
-import { parseChatAction, parseChatActions } from "../../../lib/chat-actions";
-import { isoDate } from "../../../lib/dates";
+import { parseChatActions } from "../../../lib/chat-actions";
 import { useCtxActions } from "../../../lib/context-actions";
 import AiPlanPrompt from "../../../features/billing/AiPlanPrompt";
-import { NO_PLAN_CODE } from "@untitled/logic/billing";
-import { reportApi } from "@untitled/api-client";
+import { copyChat } from "@untitled/api-client";
+import { http } from "../../../lib/api/rest";
+import { canRedo } from "@untitled/validation";
+import { useReply } from "../../../features/ai/useReply";
+import { useStickToEnd } from "../../../features/ai/useStickToEnd";
+import Sources from "./web/Sources";
+import { OutgoingMessage, type Outgoing } from "./Thinking";
+import StreamingReply from "./StreamingReply";
+import { REPLY_MODES } from "@untitled/logic";
+import EditMessage from "./EditMessage";
+import FollowUps from "./FollowUps";
+import StopReply from "./StopReply";
+import { MainChatLink, SubChatLinks } from "./SubChats";
 
 // Stable empty values so a loading query doesn't create a new array each render.
 const EMPTY_CHATS: Chat[] = [];
 const EMPTY_FOLDERS: ChatFolder[] = [];
 const EMPTY_MSGS: Message[] = [];
-const CHAT_COLS = "id,title,updated_at,pinned,folder_id,last_read_at,share_token";
+const CHAT_COLS = "id,title,updated_at,pinned,folder_id,last_read_at,share_token,parent_id,parent_message_id";
 const MSG_COLS = "id,role,body,created_at,attachments";
 const SIDE_KEY = "up_chat_sidebar";
 
@@ -97,7 +107,9 @@ export default function ChatApp({ name }: { name: string }) {
   const [side, setSide] = useState(false);
   const [drawer, setDrawer] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [needsPlan, setNeedsPlan] = useState(false);
+  const [editing, setEditing] = useState<string | null>(null);
+  /** The message being sent, shown before the server has it. */
+  const [outgoing, setOutgoing] = useState<Outgoing | null>(null);
   const [copied, setCopied] = useState(false);
   const [sharing, setSharing] = useState<string | null>(null);
   const uid = useRef("");
@@ -106,8 +118,6 @@ export default function ChatApp({ name }: { name: string }) {
   // Which AI answers: the server says what is configured, the person's choice is remembered in this browser.
   const { providers, provider, select: selectProvider } = useAiProviders();
   const [connectOpen, setConnectOpen] = useState(false);
-  // The reply that is being written right now (shown as it arrives; the saved copy replaces it when finished).
-  const [streaming, setStreaming] = useState<{ chatId: string; text: string } | null>(null);
   const hello = useMemo(() => chatGreeting(name), [name]);
   // "Or make something" chips put a starter sentence in the composer (not sent), so the person finishes it.
   const [prefill, setPrefill] = useState(0);
@@ -195,6 +205,7 @@ export default function ChatApp({ name }: { name: string }) {
     [qc, activeId],
   );
   const load = useCallback(() => qc.invalidateQueries({ queryKey: qk.chats.all }), [qc]);
+  const { streaming, followUps, needsPlan, reply, stop, clearFollowUps } = useReply({ provider, onError: setErr, reload: load });
   useRealtimeInvalidate("chats", [qk.chats.all]);
   useRealtimeInvalidate("chat_folders", [qk.chats.folders]);
   useRealtimeInvalidate("chat_messages", [qk.chats.all]);
@@ -234,9 +245,7 @@ export default function ChatApp({ name }: { name: string }) {
       .then(() => {});
   }, [activeId, active, sb]);
 
-  useEffect(() => {
-    end.current?.scrollIntoView({ block: "end" });
-  }, [msgs.length, activeId, streaming?.text]);
+  useStickToEnd(end, `${activeId}:${msgs.length}:${outgoing !== null}`, streaming ? `${streaming.steps.length}${streaming.text}` : undefined, followUps?.chatId === activeId ? followUps?.items.join() : "");
 
   const paths = msgs.flatMap((m) => m.attachments.map((a) => a.path)).join("|");
   useEffect(() => {
@@ -267,43 +276,11 @@ export default function ChatApp({ name }: { name: string }) {
     router.push("/dashboard/chat", { scroll: false });
   }, [router]);
 
-  /** Asks the server for the assistant's reply and shows it as it streams in. The server saves the finished reply. */
-  async function reply(id: string) {
-    setStreaming({ chatId: id, text: "" });
-    setNeedsPlan(false);
-    try {
-      const res = await fetch("/api/v1/ai/chat", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ chatId: id, provider, localDate: isoDate() }),
-      });
-      reportApi("POST", "/api/v1/ai/chat", res);
-      if (!res.ok || !res.body) {
-        const j = (await res.json().catch(() => ({}))) as { error?: string; code?: string };
-        if (j.code === NO_PLAN_CODE) setNeedsPlan(true);
-        else setErr(j.error ?? "The AI couldn’t reply. Your message was saved.");
-        return;
-      }
-      const reader = res.body.getReader();
-      const dec = new TextDecoder();
-      let text = "";
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        text += dec.decode(value, { stream: true });
-        setStreaming({ chatId: id, text });
-      }
-    } catch {
-      setErr("The AI couldn’t reply. Your message was saved.");
-    } finally {
-      setStreaming(null);
-      await load();
-    }
-  }
-
   async function send(text: string, files: File[], saved: () => void): Promise<boolean> {
     setBusy(true);
     setErr("");
+    clearFollowUps();
+    setOutgoing({ text, files: files.map((f) => f.name) });
     try {
       let id = activeId;
       if (!id) {
@@ -335,14 +312,42 @@ export default function ChatApp({ name }: { name: string }) {
         setErr("Couldn’t send that message.");
         return false;
       }
+      setOutgoing((o) => o && { ...o, id: (msg as Message).id });
       saved(); // the message is stored: empty the input now, not after the AI has answered
       const now = new Date().toISOString();
       await sb.from("chats").update({ updated_at: now, last_read_at: now }).eq("id", id);
       if (!activeId) router.replace(`/dashboard/chat?c=${id}`, { scroll: false });
       else setMsgs((m) => [...m, msg as Message]);
       await load();
+      setOutgoing((o) => o && { ...o, asked: true });
       if (provider !== "none") await reply(id);
       return true;
+    } finally {
+      setOutgoing(null);
+      setBusy(false);
+    }
+  }
+
+  /** Sends the person's last message again with new words, in place of the answer it had. */
+  async function resend(id: string, m: Message, text: string) {
+    setBusy(true);
+    setErr("");
+    try {
+      const { error } = await sb.from("chat_messages").update({ body: text }).eq("id", m.id);
+      if (error) return setErr("Couldn’t change that message.");
+      setEditing(null);
+      await load();
+      await reply(id, { redo: true });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function redo(id: string) {
+    setBusy(true);
+    setErr("");
+    try {
+      await reply(id, { redo: true });
     } finally {
       setBusy(false);
     }
@@ -371,7 +376,7 @@ export default function ChatApp({ name }: { name: string }) {
   const removeChat = async (c: Chat) => {
     const yes = await ask({
       title: "Delete this chat?",
-      body: <>“{c.title}” and all its messages will be permanently deleted.</>,
+      body: <>“{c.title}” and all its messages will be permanently deleted.{chats.some((x) => x.parent_id === c.id) && " Its sub chats stay as chats of their own."}</>,
       confirmLabel: "Delete chat",
       danger: true,
     });
@@ -468,23 +473,20 @@ export default function ChatApp({ name }: { name: string }) {
     else if (action === "delete") void removeChat(c);
   });
 
-  const duplicate = async (c: Chat) => {
-    const { data: copy, error } = await sb
-      .from("chats")
-      .insert({ title: `${c.title} (copy)`.slice(0, 200), folder_id: c.folder_id })
-      .select(CHAT_COLS)
-      .single();
-    if (error || !copy) return setErr("Couldn’t duplicate that chat.");
-    const list = await messagesOf(c);
-    if (list.length) {
-      const { error: e2 } = await sb
-        .from("chat_messages")
-        .insert(list.map((m) => ({ chat_id: copy.id, role: m.role, body: m.body, created_at: m.created_at })));
-      if (e2) setErr("The chat was copied, but some messages couldn’t be.");
+  /** With `upTo`, a sub chat: everything up to this answer, to go another way without losing this one. It stays linked to the chat it came from. */
+  const copy = async (c: Chat, upTo?: Message) => {
+    setErr("");
+    try {
+      const made = await copyChat(http, c.id, upTo?.id);
+      await load();
+      open(made.id);
+      if (made.missing) setErr("The chat was copied, but some of its files couldn’t be.");
+    } catch {
+      setErr(upTo ? "Couldn’t start a sub chat from here." : "Couldn’t duplicate that chat.");
     }
-    await load();
-    open(copy.id as string);
   };
+  const duplicate = (c: Chat) => copy(c);
+  const branch = (c: Chat, upTo: Message) => copy(c, upTo);
 
   const clearChat = async (c: Chat) => {
     const yes = await ask({
@@ -501,6 +503,14 @@ export default function ChatApp({ name }: { name: string }) {
     if (error) return setErr("Couldn’t clear that chat.");
     if (c.id === activeId) setMsgs(() => []);
   };
+
+  const parentChat = active?.parent_id ? chats.find((c) => c.id === active.parent_id) : undefined;
+  const last = msgs[msgs.length - 1];
+  const lastAnswer = last?.role === "assistant" ? last : undefined;
+  const lastAsk = lastAnswer ? msgs[msgs.length - 2] : last;
+  const mayRedo = !busy && provider !== "none" && lastAsk?.role === "user" && (!lastAnswer || canRedo(lastAnswer.body));
+  const sending = outgoing && !msgs.some((m) => m.id === outgoing.id) ? outgoing : null;
+  const replacing = streaming?.chatId === activeId && streaming.redo;
 
   /* ---------- render ---------- */
   return (
@@ -639,7 +649,7 @@ export default function ChatApp({ name }: { name: string }) {
 
         {connectOpen && <ConnectAiDialog onClose={() => setConnectOpen(false)} />}
         <ChatLayout
-          welcome={!activeId}
+          welcome={!activeId && !sending}
           footer={
             activeId ? (
             <>
@@ -652,6 +662,7 @@ export default function ChatApp({ name }: { name: string }) {
                 </ChatSystemMessage>
               )}
               {needsPlan && <AiPlanPrompt />}
+              {streaming?.chatId === activeId && <StopReply onStop={stop} />}
               <Composer
                 key={activeId ?? "new"}
                 draftKey={`chat:${activeId ?? "new"}`}
@@ -667,7 +678,7 @@ export default function ChatApp({ name }: { name: string }) {
             ) : null
           }
         >
-          {!activeId ? (
+          {!activeId && !sending ? (
             <div className="cx-hello">
               <span className="cx-mark" aria-hidden>
                 <BrandMark size={40} />
@@ -724,17 +735,23 @@ export default function ChatApp({ name }: { name: string }) {
             </div>
           ) : (
             <ChatMessageList endRef={end}>
-              {msgs.length === 0 && ready && <p className="ap-none">Say something to start this chat.</p>}
+              {parentChat && <MainChatLink parent={parentChat} onOpen={open} />}
+              {msgs.length === 0 && ready && !sending && <p className="ap-none">Say something to start this chat.</p>}
               {msgs.map((m) => {
                 const parsed = m.role === "assistant" ? parseChatActions(m.body) : null;
+                // While a new try is being written, the answer it replaces steps aside (it comes back if that is stopped).
+                if (m.id === lastAnswer?.id && replacing) return null;
                 return (
                   <ChatMessage key={m.id} role={m.role}>
                     <ChatMessageBubble>
                       {parsed ? (
                         <>
                           {parsed.body && <Markdown text={parsed.body} />}
-                          <ChatToolCalls shows={parsed.shows} proposals={parsed.proposals} messageId={m.id} chatId={activeId} />
+                          <Sources sources={parsed.sources} />
+                          <ChatToolCalls shows={parsed.shows} proposals={parsed.proposals} messageId={m.id} chatId={activeId!} onAsk={m.id === lastAnswer?.id && !busy && provider !== "none" ? (t) => void send(t, [], () => {}) : undefined} />
                         </>
+                      ) : editing === m.id ? (
+                        <EditMessage initial={m.body} busy={busy} onCancel={() => setEditing(null)} onSend={(text) => void resend(activeId!, m, text)} />
                       ) : (
                         m.body && <ChatTokenizedText text={m.body} />
                       )}
@@ -758,20 +775,32 @@ export default function ChatApp({ name }: { name: string }) {
                       })}
                       <div className="cx-msgfoot">
                         {m.role === "assistant" && (parsed?.body || m.body) && (
-                          <ChatMessageActions text={parsed?.body || m.body} onSaveNote={saveReplyAsNote} />
+                          <ChatMessageActions text={parsed?.body || m.body} onSaveNote={saveReplyAsNote} onRedo={m.id === lastAnswer?.id && mayRedo ? () => void redo(activeId!) : undefined} onBranch={active && !busy ? () => void branch(active, m) : undefined} />
+                        )}
+                        {m.id === lastAsk?.id && mayRedo && editing !== m.id && m.body && (
+                          <span className="cx-acts">
+                            <button type="button" aria-label="Edit your message" title="Edit" onClick={() => setEditing(m.id)}>
+                              <FA icon={faPen} />
+                            </button>
+                          </span>
                         )}
                         <ChatMessageMetadata at={m.created_at} />
                       </div>
+                      <SubChatLinks chats={chats.filter((c) => c.parent_message_id === m.id)} onOpen={open} />
                     </ChatMessageBubble>
                   </ChatMessage>
                 );
               })}
+              {followUps?.chatId === activeId && !streaming && <FollowUps items={followUps!.items} disabled={busy} onPick={(t) => void send(t, [], () => {})} />}
+              {/* The question is saved but has no answer: the AI was busy, or the page was closed too soon. */}
+              {activeId && last?.role === "user" && mayRedo && !streaming && !editing && (
+                <button type="button" className="btn btn-secondary btn-sm h-9 w-fit px-4 text-[13px]" onClick={() => void redo(activeId)}>
+                  Try again
+                </button>
+              )}
+              {outgoing && <OutgoingMessage message={sending} waiting={provider === "none" || outgoing.asked ? null : REPLY_MODES[0].waiting} />}
               {streaming && streaming.chatId === activeId && (
-                <ChatMessage role="assistant" busy>
-                  <ChatMessageBubble>
-                    {streaming.text ? <Markdown text={parseChatAction(streaming.text).body} /> : <p className="ap-none">Thinking…</p>}
-                  </ChatMessageBubble>
-                </ChatMessage>
+                <StreamingReply writing={streaming} />
               )}
             </ChatMessageList>
           )}

@@ -27,7 +27,9 @@ import {
   faUser,
   faUserShield,
 } from "@fortawesome/free-solid-svg-icons";
+import ClientOnly from "./ClientOnly";
 import { api } from "../../lib/api/client";
+import { readAll } from "../../lib/api/readAll";
 import { authClient } from "../../lib/auth/client";
 import { clearDrafts } from "../../lib/drafts";
 import { EMAIL_RE } from "../../lib/validate";
@@ -216,35 +218,29 @@ export default function SettingsView({
 
   const exportTasksCsv = () =>
     run("csv", async () => {
-      const { data, error } = await sb
-        .from("tasks")
-        .select("title,description,priority,due_date,done,cancelled,archived,recurrence,created_at")
-        .order("created_at")
-        .limit(20000);
-      if (error) return setDataMsg({ ok: false, text: "Couldn’t export your tasks." });
       const cols = ["title", "description", "priority", "due_date", "done", "cancelled", "archived", "recurrence", "created_at"];
-      download(
-        "tasks.csv",
-        [cols.join(","), ...(data ?? []).map((r) => cols.map((c) => csv((r as Record<string, unknown>)[c])).join(","))].join("\n"),
-        "text/csv",
-      );
-      setDataMsg({ ok: true, text: `Exported ${data?.length ?? 0} tasks.` });
+      try {
+        const rows = await readAll(sb, "tasks", cols.join(","));
+        download("tasks.csv", [cols.join(","), ...rows.map((r) => cols.map((c) => csv(r[c])).join(","))].join("\n"), "text/csv");
+        setDataMsg({ ok: true, text: `Exported ${rows.length} tasks.` });
+      } catch {
+        setDataMsg({ ok: false, text: "Couldn’t export your tasks." });
+      }
     });
 
   const exportNotesMd = () =>
     run("md", async () => {
-      const { data, error } = await sb
-        .from("notes")
-        .select("title,body,category,updated_at")
-        .is("deleted_at", null)
-        .order("updated_at", { ascending: false })
-        .limit(20000);
-      if (error) return setDataMsg({ ok: false, text: "Couldn’t export your notes." });
-      const md = (data ?? [])
-        .map((n) => `# ${n.title || "Untitled"}\n\n_${n.category} · ${new Date(n.updated_at).toLocaleDateString()}_\n\n${n.body}\n`)
-        .join("\n---\n\n");
-      download("notes.md", md || "No notes yet.\n", "text/markdown");
-      setDataMsg({ ok: true, text: `Exported ${data?.length ?? 0} notes.` });
+      try {
+        const rows = (await readAll(sb, "notes", "title,body,category,updated_at", { skipTrash: true })) as { title: string; body: string; category: string; updated_at: string }[];
+        const md = rows
+          .sort((a, b) => b.updated_at.localeCompare(a.updated_at))
+          .map((n) => `# ${n.title || "Untitled"}\n\n_${n.category} · ${new Date(n.updated_at).toLocaleDateString()}_\n\n${n.body}\n`)
+          .join("\n---\n\n");
+        download("notes.md", md || "No notes yet.\n", "text/markdown");
+        setDataMsg({ ok: true, text: `Exported ${rows.length} notes.` });
+      } catch {
+        setDataMsg({ ok: false, text: "Couldn’t export your notes." });
+      }
     });
 
   /** Delete every file under one of the user's storage folders, however deeply nested. */
@@ -265,6 +261,8 @@ export default function SettingsView({
       const results = await Promise.all([
         sb.from("tasks").delete().not("id", "is", null),
         sb.from("task_lists").delete().not("id", "is", null),
+        sb.from("note_folders").delete().not("id", "is", null),
+        sb.from("chat_folders").delete().not("id", "is", null),
         sb.from("notes").delete().not("id", "is", null),
         sb.from("journal_entries").delete().not("id", "is", null),
         sb.from("chats").delete().not("id", "is", null),
@@ -451,24 +449,19 @@ export default function SettingsView({
   const exportData = () =>
     run("export", async () => {
       setDataMsg(null);
-      const get = async (t: string, cols = "*") => {
-        const { data, error } = await sb.from(t).select(cols).limit(10000);
-        if (error) throw error;
-        return data;
-      };
       try {
         const out = {
           exportedAt: new Date().toISOString(),
           account: { email: account.email, name: account.name },
-          tasks: await get("tasks"),
-          journal: await get("journal_entries"),
-          notes: await get("notes"),
-          chats: await get("chats"),
-          chatMessages: await get("chat_messages"),
+          tasks: await readAll(sb, "tasks"),
+          journal: await readAll(sb, "journal_entries"),
+          notes: await readAll(sb, "notes"),
+          chats: await readAll(sb, "chats"),
+          chatMessages: await readAll(sb, "chat_messages"),
         };
         const a = document.createElement("a");
         a.href = URL.createObjectURL(new Blob([JSON.stringify(out, null, 2)], { type: "application/json" }));
-        a.download = `untitled-project-export-${new Date().toISOString().slice(0, 10)}.json`;
+        a.download = `naazhi-export-${new Date().toISOString().slice(0, 10)}.json`;
         a.click();
         URL.revokeObjectURL(a.href);
         setDataMsg({ ok: true, text: "Your data was downloaded." });
@@ -520,7 +513,7 @@ export default function SettingsView({
         <div className="st-nav-foot">
           <b>{account.name || account.email.split("@")[0]}</b>
           <small>{account.email}</small>
-          <small suppressHydrationWarning>Member since {since}</small>
+          <small><ClientOnly>Member since {since}</ClientOnly></small>
         </div>
       </nav>
       <div className="st-main" ref={main}>
@@ -900,7 +893,7 @@ export default function SettingsView({
                 </div>
                 <div>
                   <dt>Account created</dt>
-                  <dd>{since}</dd>
+                  <dd><ClientOnly fallback="—">{since}</ClientOnly></dd>
                 </div>
                 <div>
                   <dt>Sign-in methods</dt>

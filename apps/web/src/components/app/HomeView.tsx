@@ -18,7 +18,7 @@ import {
   faUserGroup,
   faChevronDown,
 } from "@fortawesome/free-solid-svg-icons";
-import { fmtDuration } from "@untitled/logic/health";
+import { fmtDuration, fmtNumber, homeHealth } from "@untitled/logic/health";
 import { api } from "../../lib/api/client";
 import { qk } from "../../lib/query/keys";
 import { useRealtimeInvalidate } from "../../hooks/useRealtimeInvalidate";
@@ -28,7 +28,8 @@ import { groupEventsByDay } from "../../features/calendar/utils";
 import { useArticles, useFeeds } from "../../features/rss/queries";
 import { useHealthDays } from "../../features/health/queries";
 import { useMyInvites } from "../../features/collaboration";
-import { addDays, ago, greeting, isoDate } from "../../lib/dates";
+import { addDays, ago, greeting } from "../../lib/dates";
+import { useToday } from "../../hooks/useToday";
 import type { Chat, Note, Task } from "../../lib/workspace";
 import { useBilling } from "../../features/billing/queries";
 import { fmtTime } from "../../lib/prefs";
@@ -41,6 +42,7 @@ import { recentItems, type RecentKind } from "../../features/home/recent";
 import TaskRow from "./TaskRow";
 import InsightsCard from "./InsightsCard";
 import HomeTip from "./HomeTip";
+import WhatsNewCard from "../../features/whatsNew/WhatsNewCard";
 import TrialBanner from "../../features/billing/TrialBanner";
 
 import { Badge } from "@/components/ui/badge";
@@ -109,7 +111,7 @@ function Panel({
 export default function HomeView({ name }: { name: string }) {
   const sb = useMemo(api, []);
   const qc = useQueryClient();
-  const today = useMemo(() => isoDate(), []);
+  const today = useToday();
   const [err, setErr] = useState("");
   const composer = useRef<QuickAddHandle>(null);
   const [recentFilter, setRecentFilter] = useState<RecentKind | "all">("all");
@@ -121,7 +123,9 @@ export default function HomeView({ name }: { name: string }) {
     queryFn: async () => {
       const { data, error } = await sb
         .from("tasks")
-        .select("id,title,description,priority,list_id,due_date,done,done_at,cancelled,archived,recurrence,created_at")
+        .select("id,title,description,priority,list_id,due_date,done,done_at,cancelled,archived,recurrence,remind_time,parent_id,created_at")
+        // Sub-tasks belong under their to-do, as on the To-do page.
+        .is("parent_id", null)
         .or(`done.eq.false,due_date.eq.${today}`)
         .eq("cancelled", false)
         .eq("archived", false)
@@ -174,7 +178,7 @@ export default function HomeView({ name }: { name: string }) {
   const calendarQ = useCalendarEvents();
   const feedsQ = useFeeds();
   const articlesQ = useArticles({ filter: "all", q: "" });
-  const healthQ = useHealthDays(1);
+  const healthQ = useHealthDays(2);
   const invitesQ = useMyInvites();
 
   const tasks = tasksQ.data ?? EMPTY_TASKS;
@@ -211,7 +215,7 @@ export default function HomeView({ name }: { name: string }) {
   const events = useMemo(() => groupEventsByDay(calendarQ.events).get(today) ?? [], [calendarQ.events, today]);
   const latest = (articlesQ.data?.pages[0]?.items ?? []).slice(0, 4);
   const unread = (feedsQ.data ?? []).reduce((sum, f) => sum + f.unread, 0);
-  const health = healthQ.days.find((d) => d.day === today) ?? healthQ.days[0];
+  const health = homeHealth(healthQ.days, today);
   const invites = invitesQ.data?.length ?? 0;
 
   // Same actions as the To-do page: ticking a task here also updates the To-do page's cache, and repeating tasks schedule their next run.
@@ -446,17 +450,17 @@ export default function HomeView({ name }: { name: string }) {
       </Panel>
     ),
     health: (
-      <Panel drag={drag("health", "Health")} icon={faHeartPulse} title="Health" href="/dashboard/health" hint="today">
-        {health && (health.steps !== null || health.sleep_minutes !== null) ? (
+      <Panel drag={drag("health", "Health")} icon={faHeartPulse} title="Health" href="/dashboard/health" hint={health?.when}>
+        {health ? (
           <dl className="m-0 grid grid-cols-2 gap-3">
             <div>
               <dt className="text-[12px] text-fg-subtle">Steps</dt>
-              <dd className="m-0 font-serif text-[26px] leading-tight font-semibold tracking-[-0.02em] tabular-nums">{(health.steps ?? 0).toLocaleString()}</dd>
+              <dd className="m-0 font-serif text-[26px] leading-tight font-semibold tracking-[-0.02em] tabular-nums">{health.day.steps === null ? "–" : fmtNumber(health.day.steps)}</dd>
             </div>
             <div>
               <dt className="text-[12px] text-fg-subtle">Sleep</dt>
               <dd className="m-0 font-serif text-[26px] leading-tight font-semibold tracking-[-0.02em] tabular-nums">
-                {health.sleep_minutes ? fmtDuration(health.sleep_minutes) : "–"}
+                {health.day.sleep_minutes ? fmtDuration(health.day.sleep_minutes) : "–"}
               </dd>
             </div>
           </dl>
@@ -503,6 +507,7 @@ export default function HomeView({ name }: { name: string }) {
         </div>
       </header>
 
+      <WhatsNewCard />
       <HomeTip />
 
       {(err || loadFailed) && (

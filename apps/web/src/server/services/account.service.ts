@@ -12,6 +12,8 @@ export async function resetUserWorkspace(userId: string): Promise<Result> {
   const deletes = [
     await db.from("tasks").delete().not("id", "is", null),
     await db.from("task_lists").delete().not("id", "is", null),
+    await db.from("note_folders").delete().not("id", "is", null),
+    await db.from("chat_folders").delete().not("id", "is", null),
     await db.from("notes").delete().not("id", "is", null),
     await db.from("journal_entries").delete().not("id", "is", null),
     await db.from("chats").delete().not("id", "is", null),

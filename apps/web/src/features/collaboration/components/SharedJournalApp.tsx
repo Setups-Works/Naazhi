@@ -17,7 +17,8 @@ import JournalCalendar from "../../../components/app/JournalCalendar";
 import SidebarPortal from "../../../components/app/SidebarPortal";
 import { useConfirm } from "../../../components/ui/Confirm";
 import { setCrumb } from "../../../lib/crumb";
-import { addDays, isoDate } from "../../../lib/dates";
+import { addDays } from "../../../lib/dates";
+import { useToday } from "../../../hooks/useToday";
 import { safeName } from "../../../lib/notes";
 import { fmtTime } from "../../../lib/prefs";
 import {
@@ -51,7 +52,7 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
  */
 export default function SharedJournalApp({ id }: { id: string }) {
   useCollaborationRealtime();
-  const today = useMemo(() => isoDate(), []);
+  const today = useToday();
   const [date, setDate] = useState(today);
   const [view, setView] = useState<View>("day");
   const [month, setMonth] = useState(() => today.slice(0, 7));

@@ -19,6 +19,7 @@ import {
   type HealthMetric,
   type HealthRange,
 } from "../format";
+import { toneClass } from "../../../lib/tones";
 import { useHealthDays } from "../queries";
 import RangeFilter from "./RangeFilter";
 
@@ -81,13 +82,14 @@ export default function MetricDetail({ metric }: { metric: HealthMetric }) {
             </Link>
           </div>
 
-          <section className="rounded-r4 border bg-paper p-5 sm:p-6" aria-label={`${def.label}, ${meta.label}`}>
+          <section className={`${toneClass(def.tone)} rounded-r4 border bg-paper p-5 sm:p-6`} aria-label={`${def.label}, ${meta.label}`}>
             <p className="m-0 text-[13px] text-ink-3">{def.kind === "total" ? "Total" : "Average"}</p>
             <p className="m-0 text-[clamp(36px,6vw,52px)] leading-none font-semibold tracking-[-0.03em]">
               {series.headline === null ? "No data" : def.format(series.headline)}
             </p>
             {series.points.length > 1 ? (
-              <ul className="mt-6 flex h-[140px] items-end gap-1" aria-label={`${def.label} per day`}>
+              <ul className="relative mt-6 flex h-[140px] items-end gap-1" aria-label={`${def.label} per day`}>
+                {def.goal && <li aria-hidden className="pointer-events-none absolute inset-x-0 border-t border-dashed border-ink-4" style={{ bottom: `${ratio(def.goal, peak) * 100}%` }} />}
                 {series.points.map((p) => (
                   <li
                     key={p.day}
@@ -95,7 +97,7 @@ export default function MetricDetail({ metric }: { metric: HealthMetric }) {
                     title={`${shortDay(p.day)}: ${p.value === null ? "no data" : def.format(p.value)}`}
                   >
                     <span
-                      className={`block min-h-1 rounded-pill ${p.value === null ? "bg-hover" : "bg-ink"}`}
+                      className={`block min-h-1 rounded-pill ${p.value === null ? "bg-hover" : "bg-(--abf)"}`}
                       style={{ height: `${Math.max(ratio(p.value ?? 0, peak) * 100, 3)}%` }}
                     />
                   </li>
@@ -111,7 +113,7 @@ export default function MetricDetail({ metric }: { metric: HealthMetric }) {
                 aria-valuenow={Math.round(ratio(series.headline ?? 0, def.goal) * 100)}
                 aria-label="Progress toward the goal"
               >
-                <div className="h-full rounded-pill bg-ink" style={{ width: `${Math.round(ratio(series.headline ?? 0, def.goal) * 100)}%` }} />
+                <div className="h-full rounded-pill bg-(--abf)" style={{ width: `${Math.round(ratio(series.headline ?? 0, def.goal) * 100)}%` }} />
               </div>
             ) : null}
             {def.goal ? (

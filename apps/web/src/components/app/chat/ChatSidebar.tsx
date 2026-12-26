@@ -5,6 +5,7 @@ import {
   faChevronDown,
   faChevronRight,
   faClone,
+  faCodeBranch,
   faDownload,
   faEllipsis,
   faEnvelope,
@@ -20,6 +21,7 @@ import {
   faThumbtack,
   faTrash,
 } from "@fortawesome/free-solid-svg-icons";
+import { chatFamilies, type ChatFamily } from "@untitled/logic";
 import type { Chat, ChatFolder } from "../../../lib/workspace";
 import { ageShort, groupByDate, isUnread, prettyTitle } from "../../../lib/chat";
 import Menu, { MenuItem, MenuLabel, MenuRadioGroup, MenuRadioItem, MenuSeparator } from "../../ui/Menu";
@@ -52,12 +54,13 @@ export type SidebarProps = {
   onClear: (c: Chat) => void;
 };
 
-function Row({ c, p }: { c: Chat; p: SidebarProps }) {
+function Row({ c, p, sub = false }: { c: Chat; p: SidebarProps; sub?: boolean }) {
   const unread = isUnread(c) && c.id !== p.activeId;
   return (
-    <li className="cx-row" data-on={c.id === p.activeId} data-unread={unread} {...ctxProps("chat", c.id, { pinned: c.pinned, unread })}>
+    <li className={`cx-row ${sub ? "ml-4" : ""}`} data-on={c.id === p.activeId} data-unread={unread} {...ctxProps("chat", c.id, { pinned: c.pinned, unread })}>
       <button className="cx-row-main" aria-current={c.id === p.activeId ? "page" : undefined} onClick={() => p.onOpen(c.id)}>
         {c.pinned && <FA icon={faThumbtack} className="cx-pin" />}
+        {sub && <FA icon={faCodeBranch} className="shrink-0 text-[12px] text-fg-subtle" />}
         <span className="cx-row-t">{prettyTitle(c.title)}</span>
         {unread && <i className="cx-dot" aria-label="Unread" />}
         <small>{ageShort(c.updated_at)}</small>
@@ -126,6 +129,11 @@ function Row({ c, p }: { c: Chat; p: SidebarProps }) {
   );
 }
 
+/** Main chats, each with its sub chats one step in below it. */
+function Families({ list, p }: { list: ChatFamily<Chat>[]; p: SidebarProps }) {
+  return list.flatMap((f) => f.rows.map(({ chat, sub }) => <Row key={chat.id} c={chat} p={p} sub={sub} />));
+}
+
 export default function ChatSidebar(p: SidebarProps) {
   const [closed, setClosed] = useState<Set<string>>(new Set());
   // Searching chats: titles match at once; message text is looked up (as the signed-in person) a moment after typing stops.
@@ -157,8 +165,9 @@ export default function ChatSidebar(p: SidebarProps) {
   const unreadCount = p.chats.filter((c) => isUnread(c) && c.id !== p.activeId).length;
   const inFolder = (id: string) => shown.filter((c) => c.folder_id === id);
   const loose = shown.filter((c) => !c.folder_id || !p.folders.some((f) => f.id === c.folder_id));
-  const pinned = loose.filter((c) => c.pinned);
-  const groups = groupByDate(loose.filter((c) => !c.pinned));
+  const families = chatFamilies(loose);
+  const pinned = families.filter((f) => f.pinned);
+  const groups = groupByDate(families.filter((f) => !f.pinned));
   const toggle = (id: string) =>
     setClosed((s) => {
       const n = new Set(s);
@@ -248,9 +257,7 @@ export default function ChatSidebar(p: SidebarProps) {
               </div>
               {!isClosed && (
                 <ul>
-                  {items.map((c) => (
-                    <Row key={c.id} c={c} p={p} />
-                  ))}
+                  <Families list={chatFamilies(items)} p={p} />
                 </ul>
               )}
             </div>
@@ -261,9 +268,7 @@ export default function ChatSidebar(p: SidebarProps) {
           <div className="cx-group">
             <h3>Pinned</h3>
             <ul>
-              {pinned.map((c) => (
-                <Row key={c.id} c={c} p={p} />
-              ))}
+              <Families list={pinned} p={p} />
             </ul>
           </div>
         )}
@@ -271,9 +276,7 @@ export default function ChatSidebar(p: SidebarProps) {
           <div key={g.label} className="cx-group">
             <h3>{g.label}</h3>
             <ul>
-              {g.items.map((c) => (
-                <Row key={c.id} c={c} p={p} />
-              ))}
+              <Families list={g.items} p={p} />
             </ul>
           </div>
         ))}

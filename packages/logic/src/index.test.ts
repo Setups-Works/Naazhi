@@ -40,6 +40,9 @@ describe("repeat rules", () => {
     expect(nextDue("2026-10-12", "daily", "2026-10-12")).toBe("2026-10-13");
     expect(nextDue("2026-10-09", "weekdays", "2026-10-09")).toBe("2026-10-12"); // Friday -> Monday
     expect(nextDue("2026-01-31", "monthly", "2026-01-31")).toBe("2026-02-28");
+    // The day it began on is kept through a shorter month: 31 Jan, 28 Feb, 31 Mar.
+    expect(nextDue("2026-02-28", "monthly", "2026-02-28", 31)).toBe("2026-03-31");
+    expect(nextDue("2026-03-31", "monthly", "2026-03-31", 31)).toBe("2026-04-30");
     expect(nextDue("2026-10-14", "nth:2:wed", "2026-10-14")).toBe("2026-11-11");
   });
   it("describes and lists them", () => {

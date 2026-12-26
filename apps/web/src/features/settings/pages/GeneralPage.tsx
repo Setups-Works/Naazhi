@@ -1,7 +1,8 @@
 "use client";
+import { useState } from "react";
 import { Switch } from "@/components/ui/switch";
 import { CATEGORIES } from "../../../lib/notes";
-import type { Prefs } from "../../../lib/prefs";
+import { WRITE_TONES, type Prefs, type WriteTone } from "../../../lib/prefs";
 import { SettingsRow, SettingsSection } from "../ui";
 import { usePrefsSave } from "../usePrefsSave";
 
@@ -10,6 +11,8 @@ const SELECT = "h-9 rounded-ctl border bg-raised px-3 text-[14px] text-ink outli
 /** General: how dates and defaults behave, and what Home shows. Rows with the control on the right, like the other pages. */
 export default function GeneralPage({ prefs: initial }: { prefs: Prefs }) {
   const { prefs, change, error } = usePrefsSave(initial);
+  const [role, setRole] = useState(initial.role);
+  const [how, setHow] = useState(initial.chatInstructions);
   return (
     <>
       <SettingsSection title="Preferences">
@@ -48,6 +51,48 @@ export default function GeneralPage({ prefs: initial }: { prefs: Prefs }) {
         <SettingsRow title="Announcements on Home" description="News about new features. Notices about your account always show.">
           <Switch checked={prefs.homeAnnouncements} onCheckedChange={(v) => change({ homeAnnouncements: v })} aria-label="Announcements on Home" />
         </SettingsRow>
+      </SettingsSection>
+
+      <SettingsSection title="Assistant">
+        <SettingsRow title="What you do" description="Optional. Helps Naazhi tell what matters to you.">
+          <input
+            className={`${SELECT} w-full sm:w-64`}
+            aria-label="What you do"
+            placeholder="Teacher, founder, student…"
+            maxLength={80}
+            value={role}
+            onChange={(e) => setRole(e.target.value)}
+            onBlur={() => role.trim() !== prefs.role && change({ role: role.trim() })}
+          />
+        </SettingsRow>
+        <SettingsRow title="How it writes" description="The tone the assistant uses when it drafts for you.">
+          <select className={SELECT} aria-label="How it writes" value={prefs.writeTone} onChange={(e) => change({ writeTone: e.target.value as WriteTone })}>
+            <option value="">Default</option>
+            {WRITE_TONES.map((t) => (
+              <option key={t} value={t}>
+                {t[0].toUpperCase() + t.slice(1)}
+              </option>
+            ))}
+          </select>
+        </SettingsRow>
+        <div className="grid gap-1.5 px-4 py-3.5">
+          <label htmlFor="chat-how" className="text-[15px] font-semibold">
+            Keep in mind in every chat
+          </label>
+          <p id="chat-how-d" className="m-0 mb-1 text-[14px] text-ink-2">
+            How you want answers, or facts about you. Sent to your AI with each message.
+          </p>
+          <textarea
+            id="chat-how"
+            aria-describedby="chat-how-d"
+            className="min-h-24 w-full resize-y rounded-ctl border bg-raised p-3 text-[14px] text-ink outline-none focus-visible:border-line-3"
+            placeholder="Keep answers short. I work in IST. Call me Nila."
+            maxLength={1000}
+            value={how}
+            onChange={(e) => setHow(e.target.value)}
+            onBlur={() => how.trim() !== prefs.chatInstructions && change({ chatInstructions: how.trim() })}
+          />
+        </div>
       </SettingsSection>
 
       <SettingsSection title="Privacy">

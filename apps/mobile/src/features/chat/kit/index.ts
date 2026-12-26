@@ -1,3 +1,5 @@
+export { ChatFollowUps, ChatReplyActions } from "./ChatReplyActions";
+export { Sources, WebSteps } from "./Sources";
 export { ChatComposer, ChatComposerToolbar } from "./ChatComposer";
 export { ChatComposerDrawer } from "./ChatComposerDrawer";
 export { ChatComposerInput } from "./ChatComposerInput";
@@ -12,4 +14,5 @@ export { ChatMessageMetadata } from "./ChatMessageMetadata";
 export { ChatSendButton } from "./ChatSendButton";
 export { ChatSystemMessage } from "./ChatSystemMessage";
 export { ChatTokenizedText } from "./ChatTokenizedText";
+export { Thinking } from "./Thinking";
 export { ChatToolCalls } from "./ChatToolCalls";

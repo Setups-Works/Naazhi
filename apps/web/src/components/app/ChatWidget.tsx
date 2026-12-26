@@ -23,7 +23,6 @@ import {
 } from "@fortawesome/free-solid-svg-icons";
 import { api } from "../../lib/api/client";
 import { qk } from "../../lib/query/keys";
-import { isoDate } from "../../lib/dates";
 import { ageShort, prettyTitle } from "../../lib/chat";
 import { safeName } from "../../lib/notes";
 import { parseChatActions } from "../../lib/chat-actions";
@@ -41,12 +40,21 @@ import ShareDialog from "./chat/ShareDialog";
 import { internalPath } from "../../lib/hosts";
 import { ChatLayout, ChatMessage, ChatMessageBubble, ChatMessageList, ChatMessageMetadata, ChatSystemMessage, ChatTokenizedText, ChatToolCalls } from "./chat/kit";
 import AiPlanPrompt from "../../features/billing/AiPlanPrompt";
-import { NO_PLAN_CODE } from "@untitled/logic/billing";
-import { reportApi } from "@untitled/api-client";
+import { canRedo } from "@untitled/validation";
+import { REPLY_MODES } from "@untitled/logic";
+import { OutgoingMessage, type Outgoing } from "./chat/Thinking";
+import { useReply } from "../../features/ai/useReply";
+import ChatMessageActions from "./chat/ChatMessageActions";
+import EditMessage from "./chat/EditMessage";
+import Sources from "./chat/web/Sources";
+import StreamingReply from "./chat/StreamingReply";
+import { useStickToEnd } from "../../features/ai/useStickToEnd";
+import FollowUps from "./chat/FollowUps";
+import StopReply from "./chat/StopReply";
 
 const CHAT_KEY = "up_widget_chat";
 const MSG_COLS = "id,role,body,created_at,attachments";
-const CHAT_COLS = "id,title,updated_at,pinned,folder_id,last_read_at,share_token";
+const CHAT_COLS = "id,title,updated_at,pinned,folder_id,last_read_at,share_token,parent_id,parent_message_id";
 const SUGGESTIONS = ["What’s on my plate today?", "Add a to-do: call the dentist tomorrow", "Help me write a journal entry"];
 
 const readChat = () => {
@@ -81,10 +89,11 @@ export default function ChatWidget() {
   const { prompt, dialog: promptDialog } = usePrompt();
   const [open, setOpen] = useState(false);
   const [chatId, setChatId] = useState<string | null>(null);
-  const [streaming, setStreaming] = useState<{ chatId: string; text: string } | null>(null);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
-  const [needsPlan, setNeedsPlan] = useState(false);
+  const [editing, setEditing] = useState<string | null>(null);
+  /** The message being sent, shown before the server has it. */
+  const [outgoing, setOutgoing] = useState<Outgoing | null>(null);
   const [copied, setCopied] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [urls, setUrls] = useState<Record<string, string>>({});
@@ -121,15 +130,16 @@ export default function ChatWidget() {
   useRealtimeInvalidate("chats", [qk.chats.all]);
   useRealtimeInvalidate("chat_messages", [qk.chats.all]);
 
+  const reload = () => qc.invalidateQueries({ queryKey: qk.chats.all });
+  const { streaming, followUps, needsPlan, reply, stop, clearFollowUps } = useReply({ provider, onError: setErr, reload });
+
   const chats = chatsQ.data ?? [];
   const active = chats.find((c) => c.id === chatId) ?? null;
   const list = chatId ? (messages.data ?? []) : [];
-  const typing = streaming && streaming.chatId === chatId ? streaming.text : null;
+  const sending = outgoing && !list.some((m) => m.id === outgoing.id) ? outgoing : null;
+  const typing = streaming && streaming.chatId === chatId ? streaming : null;
 
-  // Keep the newest message in view.
-  useEffect(() => {
-    endRef.current?.scrollIntoView({ block: "end" });
-  }, [list.length, typing, open]);
+  useStickToEnd(endRef, `${chatId}:${list.length}:${open}:${outgoing !== null}`, typing && `${typing.steps.length}${typing.text}`);
 
   // Opening a chat marks it read, as on the chat page.
   useEffect(() => {
@@ -174,44 +184,17 @@ export default function ChatWidget() {
   if (hidden) return null;
 
   const noAi = provider === NO_AI.id;
-  const reload = () => qc.invalidateQueries({ queryKey: qk.chats.all });
-
-  async function reply(id: string) {
-    setStreaming({ chatId: id, text: "" });
-    setNeedsPlan(false);
-    try {
-      const res = await fetch("/api/v1/ai/chat", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ chatId: id, provider, localDate: isoDate() }),
-      });
-      reportApi("POST", "/api/v1/ai/chat", res);
-      if (!res.ok || !res.body) {
-        const j = (await res.json().catch(() => ({}))) as { error?: string; code?: string };
-        if (j.code === NO_PLAN_CODE) setNeedsPlan(true);
-        else setErr(j.error ?? "The AI couldn’t reply. Your message was saved.");
-        return;
-      }
-      const reader = res.body.getReader();
-      const dec = new TextDecoder();
-      let out = "";
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        out += dec.decode(value, { stream: true });
-        setStreaming({ chatId: id, text: out });
-      }
-    } catch {
-      setErr("The AI couldn’t reply. Your message was saved.");
-    } finally {
-      setStreaming(null);
-      await reload();
-    }
-  }
+  const last = list[list.length - 1];
+  const lastAnswer = last?.role === "assistant" ? last : undefined;
+  const lastAsk = lastAnswer ? list[list.length - 2] : last;
+  const mayRedo = !busy && !noAi && lastAsk?.role === "user" && (!lastAnswer || canRedo(lastAnswer.body));
+  const replacing = typing !== null && !!streaming?.redo;
 
   async function send(text: string, files: File[], saved: () => void): Promise<boolean> {
     setBusy(true);
     setErr("");
+    clearFollowUps();
+    setOutgoing({ text, files: files.map((f) => f.name) });
     try {
       let id = chatId;
       if (!id) {
@@ -232,19 +215,49 @@ export default function ChatWidget() {
         if (error) setErr(`Couldn’t upload ${f.name}.`);
         else atts.push({ path, name: f.name, type: f.type || "application/octet-stream", size: f.size });
       }
-      const { error } = await sb
+      const { data: msg, error } = await sb
         .from("chat_messages")
-        .insert({ chat_id: id, role: "user", body: text || (atts.length ? "Attachment" : ""), attachments: atts });
-      if (error) {
+        .insert({ chat_id: id, role: "user", body: text || (atts.length ? "Attachment" : ""), attachments: atts })
+        .select("id")
+        .single();
+      if (error || !msg) {
         setErr("Couldn’t send that message.");
         return false;
       }
+      setOutgoing((o) => o && { ...o, id: msg.id as string });
       saved();
       const now = new Date().toISOString();
       await sb.from("chats").update({ updated_at: now, last_read_at: now }).eq("id", id);
       await reload();
+      setOutgoing((o) => o && { ...o, asked: true });
       if (!noAi) await reply(id);
       return true;
+    } finally {
+      setOutgoing(null);
+      setBusy(false);
+    }
+  }
+
+  /** Sends the person's last message again with new words, in place of the answer it had. */
+  async function resend(id: string, m: Message, text: string) {
+    setBusy(true);
+    setErr("");
+    try {
+      const { error } = await sb.from("chat_messages").update({ body: text }).eq("id", m.id);
+      if (error) return setErr("Couldn’t change that message.");
+      setEditing(null);
+      await reload();
+      await reply(id, { redo: true });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function redo(id: string) {
+    setBusy(true);
+    setErr("");
+    try {
+      await reply(id, { redo: true });
     } finally {
       setBusy(false);
     }
@@ -465,6 +478,7 @@ export default function ChatWidget() {
                   <ChatSystemMessage icon={<FA icon={faTriangleExclamation} />}>No AI is selected, so replies aren’t generated.</ChatSystemMessage>
                 )}
                 {needsPlan && <AiPlanPrompt />}
+                {typing !== null && <StopReply onStop={stop} />}
                 <Composer
                   key={chatId ?? "new"}
                   draftKey={`widget:${chatId ?? "new"}`}
@@ -484,7 +498,7 @@ export default function ChatWidget() {
                 Copied to clipboard
               </p>
             )}
-            {list.length === 0 && typing === null ? (
+            {list.length === 0 && typing === null && !sending ? (
               <div className="my-auto px-4 text-center">
                 <p className="font-serif font-semibold text-[28px] leading-tight text-fg-strong">Hi, how can I help?</p>
                 <p className="mt-1 text-sm text-fg-muted">
@@ -508,14 +522,18 @@ export default function ChatWidget() {
               <ChatMessageList endRef={endRef}>
                 {list.map((m) => {
                   const parsed = m.role === "assistant" ? parseChatActions(m.body) : null;
+                  if (m.id === lastAnswer?.id && replacing) return null;
                   return (
                     <ChatMessage key={m.id} role={m.role}>
                       <ChatMessageBubble>
                         {parsed ? (
                           <>
                             {parsed.body && <Markdown text={parsed.body} />}
-                            {chatId && <ChatToolCalls shows={parsed.shows} proposals={parsed.proposals} messageId={m.id} chatId={chatId} />}
+                            <Sources sources={parsed.sources} />
+                            {chatId && <ChatToolCalls shows={parsed.shows} proposals={parsed.proposals} messageId={m.id} chatId={chatId} onAsk={m.id === lastAnswer?.id && !busy && !noAi ? (t) => void send(t, [], () => {}) : undefined} />}
                           </>
+                        ) : editing === m.id && chatId ? (
+                          <EditMessage initial={m.body} busy={busy} onCancel={() => setEditing(null)} onSend={(text) => void resend(chatId, m, text)} />
                         ) : (
                           m.body && m.body !== "Attachment" && <ChatTokenizedText text={m.body} />
                         )}
@@ -537,17 +555,27 @@ export default function ChatWidget() {
                             </div>
                           );
                         })}
-                        <ChatMessageMetadata at={m.created_at} />
+                        <div className="cx-msgfoot">
+                          {parsed && (parsed.body || m.body) && (
+                            <ChatMessageActions text={parsed.body || m.body} onRedo={m.id === lastAnswer?.id && mayRedo && chatId ? () => void redo(chatId) : undefined} />
+                          )}
+                          {m.id === lastAsk?.id && mayRedo && editing !== m.id && m.body && (
+                            <span className="cx-acts">
+                              <button type="button" aria-label="Edit your message" title="Edit" onClick={() => setEditing(m.id)}>
+                                <FA icon={faPen} />
+                              </button>
+                            </span>
+                          )}
+                          <ChatMessageMetadata at={m.created_at} />
+                        </div>
                       </ChatMessageBubble>
                     </ChatMessage>
                   );
                 })}
+                {followUps && followUps.chatId === chatId && typing === null && <FollowUps items={followUps.items} disabled={busy} onPick={(t) => void send(t, [], () => {})} />}
+                {outgoing && <OutgoingMessage message={sending} waiting={noAi || outgoing.asked ? null : REPLY_MODES[0].waiting} />}
                 {typing !== null && (
-                  <ChatMessage role="assistant" busy>
-                    <ChatMessageBubble>
-                      {typing ? <Markdown text={parseChatActions(typing).body} /> : <p className="ap-none">Thinking…</p>}
-                    </ChatMessageBubble>
-                  </ChatMessage>
+                  <StreamingReply writing={typing} />
                 )}
               </ChatMessageList>
             )}

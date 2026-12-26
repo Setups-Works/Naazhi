@@ -21,6 +21,12 @@ const FOLLOWS_RELEASES = new Set([
   "/features/notes",
   "/features/tasks",
   "/features/journal",
+  "/features/widgets",
+  "/features/automations",
+  "/features/ai-research",
+  "/features/sub-chats",
+  "/features/apps-in-chat",
+  "/features/health",
   "/about",
   "/roadmap",
 ]);

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { parseInline, parseMarkdown, type Inline } from "@untitled/logic/markdown";
+import { sourceHost } from "@untitled/validation/web-sources";
 import HtmlPreview, { looksLikeHtml } from "../ui/HtmlPreview";
 import CodeBlock from "./CodeBlock";
 
@@ -37,6 +38,20 @@ function inline(text: string): ReactNode[] {
     if (p.type === "em") return <em key={i}>{p.text}</em>;
     if (p.type === "code") return <code key={i}>{p.text}</code>;
     if (p.type === "item") return <ItemLink key={i} text={p.text} href={p.href} tip={p.tip} />;
+    if (p.type === "cite")
+      return (
+        <a
+          key={i}
+          href={p.href}
+          target="_blank"
+          rel="noopener noreferrer nofollow"
+          title={sourceHost(p.href)}
+          aria-label={`Source ${p.text}, ${sourceHost(p.href)}`}
+          className="mx-0.5 inline-grid h-[17px] min-w-[17px] place-items-center rounded-pill bg-hover px-1 align-[2px] text-[11px] leading-none font-medium text-ink-2 tabular-nums no-underline hover:bg-ink hover:text-paper"
+        >
+          {p.text}
+        </a>
+      );
     if (p.type === "link")
       return (
         <a key={i} href={p.href} target="_blank" rel="noopener noreferrer">

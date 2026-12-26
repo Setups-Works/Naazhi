@@ -20,7 +20,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../lib/api/client";
 import { qk } from "../../lib/query/keys";
 import { useRealtimeInvalidate } from "../../hooks/useRealtimeInvalidate";
-import { addDays, isoDate } from "../../lib/dates";
+import { addDays } from "../../lib/dates";
+import { useToday } from "../../hooks/useToday";
 import { fmtTime } from "../../lib/prefs";
 import { safeName, TONES } from "../../lib/notes";
 import type { Attachment, Entry } from "../../lib/workspace";
@@ -63,7 +64,7 @@ const parse = (iso: string) => {
 
 export default function JournalView() {
   const sb = useMemo(api, []);
-  const today = useMemo(() => isoDate(), []);
+  const today = useToday();
   const { ask, dialog } = useConfirm();
   const [date, setDate] = useState(today);
   // Day (write), Calendar (month grid) or All entries (every day that has writing), as tabs under the title.
@@ -98,6 +99,13 @@ export default function JournalView() {
   // Unsent text, attachments and voice recordings are kept per day, so a refresh doesn't lose them.
   const [text, setText] = useDraftText(`journal:${date}`);
   const [files, setFiles] = useDraftFiles(`journal:${date}`);
+  // Left open past midnight: move on to the new day, unless something is still being written for the old one.
+  const lastToday = useRef(today);
+  useEffect(() => {
+    const before = lastToday.current;
+    lastToday.current = today;
+    if (before !== today && date === before && !text.trim() && !files.length) setDate(today);
+  }, [today, date, text, files.length]);
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const [sharing, setSharing] = useState<Entry | null>(null);
@@ -114,7 +122,7 @@ export default function JournalView() {
   const countsQ = useQuery({
     queryKey: qk.journal.counts,
     queryFn: async () => {
-      const { data, error } = await sb.from("journal_entries").select("entry_date").limit(5000);
+      const { data, error } = await sb.from("journal_entries").select("entry_date").order("entry_date", { ascending: false }).limit(5000);
       if (error) throw error;
       const c: Record<string, number> = {};
       (data ?? []).forEach((r) => {
@@ -135,7 +143,9 @@ export default function JournalView() {
   const previewsQ = useQuery({
     queryKey: [...qk.journal.all, "previews"],
     queryFn: async () => {
-      const { data, error } = await sb.from("journal_entries").select("entry_date,body,attachments,created_at").order("created_at").limit(5000);
+      const { data, error } = await sb.from("journal_entries").select("entry_date,body,attachments,created_at").order("created_at", { ascending: false }).limit(5000);
+      // Newest first above, so past the limit the oldest are left out; the page reads them oldest first.
+      data?.reverse();
       if (error) throw error;
       const by: Record<string, { body: string; img?: string }> = {};
       (data ?? []).forEach((r) => {
@@ -246,18 +256,25 @@ export default function JournalView() {
       setErr("Couldn’t save that entry.");
       return setBusy(false);
     }
+    const failed: File[] = [];
     if (files.length) {
       const atts: Attachment[] = [];
       for (const f of files) {
         const path = `${uid.current}/journal/${data.id}/${crypto.randomUUID()}-${safeName(f.name)}`;
         const { error: up } = await sb.storage.from("note-files").upload(path, f, { contentType: f.type || "application/octet-stream" });
-        if (up) setErr(`Couldn’t upload ${f.name}.`);
+        if (up) failed.push(f);
         else atts.push({ path, name: f.name, type: f.type || "application/octet-stream", size: f.size });
       }
-      if (atts.length) await sb.from("journal_entries").update({ attachments: atts }).eq("id", data.id);
+      if (atts.length) {
+        const { error: link } = await sb.from("journal_entries").update({ attachments: atts }).eq("id", data.id);
+        if (link) failed.splice(0, failed.length, ...files);
+      }
     }
     setText("");
-    setFiles([]);
+    // Files that didn't make it (a recording can't be made again) stay in the box, ready to be sent once more.
+    setFiles(failed);
+    if (failed.length)
+      setErr(`Your words were saved, but ${failed.length === 1 ? failed[0].name : `${failed.length} files`} couldn’t be uploaded. Press send to try again.`);
     if (ta.current) ta.current.style.height = "";
     setBusy(false);
     await Promise.all([loadDay(), loadCounts()]);
@@ -282,9 +299,9 @@ export default function JournalView() {
       danger: true,
     });
     if (!yes) return;
-    if (e.attachments.length) await sb.storage.from("note-files").remove(e.attachments.map((a) => a.path));
     const { error } = await sb.from("journal_entries").delete().eq("id", e.id);
     if (error) return setErr("Couldn’t delete that entry.");
+    if (e.attachments.length) await sb.storage.from("note-files").remove(e.attachments.map((a) => a.path));
     await Promise.all([loadDay(), loadCounts()]);
   }
 

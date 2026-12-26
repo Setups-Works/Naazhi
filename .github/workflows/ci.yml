@@ -40,7 +40,7 @@ jobs:
       - name: Lint
         run: pnpm lint
 
-      - name: Unit tests
+      - name: Unit tests (web and shared packages)
         run: pnpm test
 
       - name: Build
@@ -57,3 +57,46 @@ jobs:
           if git grep -nE 'eyJhbGciOi[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}' -- . ; then
             echo "Something that looks like a JWT/API key is committed. Remove it and rotate it."; exit 1
           fi
+
+  database:
+    name: Migrations and database tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # A throwaway database that lives for this job only.
+      DATABASE_URL: postgres://app:ci@127.0.0.1:5432/untitled
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: app
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: untitled
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U app -d untitled"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Create the roles (docker compose does this from the same file)
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f docker/postgres/init/00-roles.sql
+
+      - name: Apply every migration to an empty database
+        run: pnpm db:migrate
+
+      - name: Database tests (Row-Level Security, billing, to-dos, memory)
+        run: pnpm test:db

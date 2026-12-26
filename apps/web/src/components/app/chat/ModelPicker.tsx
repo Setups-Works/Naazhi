@@ -55,8 +55,8 @@ export default function ModelPicker({ providers, current, onSelect }: { provider
     <>
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
-          <button type="button" className="cx-model inline-flex h-[38px] items-center gap-2 rounded-pill px-3 text-[14px] text-fg-muted hover:bg-hover hover:text-fg" aria-label="Choose AI">
-            {current.label} <FA icon={faChevronDown} className="text-[10px]" />
+          <button type="button" className="cx-model inline-flex h-[38px] min-w-0 items-center gap-2 rounded-pill px-3 text-[14px] text-fg-muted hover:bg-hover hover:text-fg" aria-label="Choose AI">
+            <span className="min-w-0 truncate">{current.label}</span> <FA icon={faChevronDown} className="shrink-0 text-[10px]" />
           </button>
         </PopoverTrigger>
         <PopoverContent side="top" align="start" collisionPadding={12} className="flex max-h-[min(520px,var(--radix-popover-content-available-height))] w-[min(420px,calc(100vw-24px))] flex-col p-0">

@@ -13,6 +13,7 @@ import {
   getMyBilling,
   resumePlan,
   saveByoKey,
+  setCountry,
   startTopup,
   adminAdjustCredit,
   adminSaveSettings,
@@ -92,12 +93,15 @@ describe("plans", () => {
 describe("AI access and metering", () => {
   it("counts tokens on pay as you go and prices them from the plan's rate", async () => {
     await choosePlan(user.b, "payg");
+    // Pay as you go runs on credit, so there must be some before AI answers.
+    await applyCredit(user.b, 1_000_000, "adjust");
     const access = await aiAccessFor(user.b);
     expect(access.mode).toBe("server");
     await access.record({ inputTokens: 400_000, outputTokens: 600_000 }, "groq");
     const b = await getMyBilling(user.b);
     expect(b.tokens_used).toBe(1_000_000);
     expect(b.cost_cents).toBe(b.plan!.token_price_cents_per_million);
+    await applyCredit(user.b, -(await getCredit(user.b)), "adjust");
   });
 
   it("stops a subscription at its allowance", async () => {
@@ -184,6 +188,9 @@ describe("AI credit (Pay as you go)", () => {
   });
 
   it("refuses top-ups outside the limits and for anyone not on Pay as you go", async () => {
+    // The country decides the currency, so a top-up asks for it first.
+    await expect(startTopup(user.b, 10_000)).rejects.toBeInstanceOf(ValidationError);
+    await setCountry(user.b, "IN");
     await expect(startTopup(user.b, 100)).rejects.toBeInstanceOf(ValidationError);
     await adminSetUserPlan(user.b, "byo");
     await expect(startTopup(user.b, 10_000)).rejects.toBeInstanceOf(ConflictError);

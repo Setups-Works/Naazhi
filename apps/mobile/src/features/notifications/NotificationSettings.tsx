@@ -9,12 +9,13 @@ import { askPermission } from "./setup";
 import { AppText } from "@/components/ui/AppText";
 import { Card } from "@/components/ui/Card";
 import { Palette, Space, themedStyles } from "@/constants/theme";
+import { ReminderTimes } from "./ReminderTimes";
 import { useAppState } from "@/providers/AppState";
 
 const SWITCHES: { key: "tasks" | "journal" | "events"; title: string; hint: string }[] = [
-  { key: "tasks", title: "To-dos", hint: "A morning summary, plus alerts 10 minutes before and on a set time" },
+  { key: "tasks", title: "To-dos", hint: "A morning summary, plus alerts for a set time" },
   { key: "journal", title: "Journal", hint: "An evening nudge to write, and your streak" },
-  { key: "events", title: "Events", hint: "10 minutes before and when it starts" },
+  { key: "events", title: "Events", hint: "Before and when it starts" },
 ];
 
 /** What this phone should notify you about. Lives in Settings; the Notifications screen is only the inbox. */
@@ -59,6 +60,7 @@ export function NotificationSettings() {
   }
 
   return (
+    <View style={styles.page}>
     <Card style={styles.card}>
       <Row title="Notifications on this phone" hint="Reminders and messages from the team" value={prefs?.enabled ?? false} onChange={(v) => void toggleMaster(v)} disabled={!prefs} />
       {prefs?.enabled
@@ -70,6 +72,8 @@ export function NotificationSettings() {
         </AppText>
       ) : null}
     </Card>
+    <ReminderTimes />
+    </View>
   );
 }
 
@@ -88,6 +92,7 @@ function Row({ title, hint, value, onChange, disabled }: { title: string; hint: 
 }
 
 const styles = themedStyles(() => ({
+  page: { gap: Space.xl },
   card: { gap: Space.md },
   row: { flexDirection: "row", alignItems: "center", gap: Space.md },
   rowText: { flex: 1, gap: 2 },

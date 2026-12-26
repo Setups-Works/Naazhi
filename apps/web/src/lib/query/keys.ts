@@ -14,9 +14,12 @@ export const qk = {
   library: ["library"] as const,
   skills: ["skills"] as const,
   notifications: ["notifications"] as const,
+  widgets: { all: ["custom-widgets"] as const, preview: (input: unknown) => ["custom-widgets", "preview", input] as const },
+  youdo: { all: ["youdo"] as const, runs: (id: string) => ["youdo", "runs", id] as const },
   notes: { all: ["notes"] as const, home: ["notes", "home"] as const, folders: ["notes", "folders"] as const, trash: ["notes", "trash"] as const }, // home: latest few (Home card)
   // What a chat reply asked the app to show as cards (kept apart from the pages' own caches, which select other columns).
   chatShow: {
+    all: ["chat-show"] as const,
     journal: (date: string) => ["chat-show", "journal", date] as const,
     notes: ["chat-show", "notes"] as const,
   },
@@ -26,6 +29,7 @@ export const qk = {
     week: (today: string) => ["journal", "week", today] as const, // which of the last 7 days have an entry (Home strip)
     day: (date: string) => ["journal", "day", date] as const,
     counts: ["journal", "counts"] as const,
+    recentDays: ["journal", "recent-days"] as const, // the days of the last two months with an entry (journal reminder)
     share: (date: string) => ["journal", "day-share", date] as const,
   },
   sharedJournals: {

@@ -1,6 +1,6 @@
 {
   "name": "desktop",
-  "version": "10.0.1",
+  "version": "10.1.0",
   "license": "AGPL-3.0-only",
   "private": true,
   "description": "Naazhi for Mac and Windows: a native window around the hosted web app.",

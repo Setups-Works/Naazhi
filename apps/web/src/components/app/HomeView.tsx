@@ -7,16 +7,15 @@ import type { IconDefinition } from "@fortawesome/fontawesome-svg-core";
 import {
   faArrowRight,
   faBookOpen,
-  faCalendarDays,
   faComment,
   faFire,
   faHeartPulse,
-  faListCheck,
   faNewspaper,
   faPenToSquare,
   faPlus,
   faUserGroup,
-  faChevronDown,
+  faCheck,
+  faSliders,
 } from "@fortawesome/free-solid-svg-icons";
 import { fmtDuration, fmtNumber, homeHealth } from "@untitled/logic/health";
 import { api } from "../../lib/api/client";
@@ -24,28 +23,24 @@ import { qk } from "../../lib/query/keys";
 import { useRealtimeInvalidate } from "../../hooks/useRealtimeInvalidate";
 import { useTaskActions } from "../../features/tasks/queries";
 import { useCalendarEvents } from "../../features/calendar/queries";
-import { groupEventsByDay } from "../../features/calendar/utils";
 import { useArticles, useFeeds } from "../../features/rss/queries";
 import { useHealthDays } from "../../features/health/queries";
 import { useMyInvites } from "../../features/collaboration";
 import { addDays, ago, greeting } from "../../lib/dates";
 import { useToday } from "../../hooks/useToday";
 import type { Chat, Note, Task } from "../../lib/workspace";
-import { useBilling } from "../../features/billing/queries";
 import { fmtTime } from "../../lib/prefs";
 import { useHomeLayout, type HomeColumn } from "../../features/home/useHomeLayout";
-import DragHandle from "../../features/home/DragHandle";
+import DayCard, { dayName } from "../../features/home/DayCard";
+import EditHome from "../../features/home/EditHome";
 import QuickAdd, { type QuickAddHandle } from "../../features/home/QuickAdd";
-import ProgressRing from "../../features/home/ProgressRing";
-import { journalWeek } from "../../features/home/journalWeek";
-import { recentItems, type RecentKind } from "../../features/home/recent";
-import TaskRow from "./TaskRow";
+import { journalWeek } from "@untitled/logic/journalWeek";
+import { recentItems, type RecentKind } from "@untitled/logic/homeRecent";
 import InsightsCard from "./InsightsCard";
 import HomeTip from "./HomeTip";
 import WhatsNewCard from "../../features/whatsNew/WhatsNewCard";
 import TrialBanner from "../../features/billing/TrialBanner";
 
-import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 
 // Stable empty values so a still-loading query doesn't create a new array on every render.
@@ -67,46 +62,22 @@ const FILTERS: { id: RecentKind | "all"; label: string }[] = [
   { id: "journal", label: "Journal" },
 ];
 
-/** A card on Home: a muted icon, the title, optional quiet text at the right, a way to the full screen, and the drag grip. */
-function Panel({
-  icon,
-  title,
-  href,
-  hint,
-  meta,
-  className = "",
-  drag,
-  children,
-}: {
-  icon?: IconDefinition;
-  /** Muted text at the right of the header ("Next 7 days"). */
-  meta?: string;
-  title: string;
-  href?: string;
-  hint?: string;
-  className?: string;
-  drag?: ReactNode;
-  children: ReactNode;
-}) {
+/** A small card beside the day: a muted icon, the title, quiet text, and a way to the full screen. */
+function Panel({ icon, title, href, hint, children }: { icon: IconDefinition; title: string; href: string; hint?: string; children: ReactNode }) {
   return (
-    <Card className={className}>
+    <Card className="h-full">
       <CardHeader className="flex flex-row items-center gap-2">
-        {icon && <FA icon={icon} className="w-3.5 text-[13px] text-fg-subtle" />}
+        <FA icon={icon} className="w-3.5 text-[13px] text-fg-subtle" />
         <CardTitle className="text-[15px] leading-none tracking-[-0.01em]">{title}</CardTitle>
-        {hint && <small className="text-[13px] text-fg-subtle">{hint}</small>}
-        {meta && <small className="ml-auto text-[13px] text-fg-subtle">{meta}</small>}
-        {href && (
-          <Link href={href} aria-label={`Open ${title}`} className={`ap-icon size-7 text-fg-subtle ${meta ? "" : "ml-auto"}`}>
-            <FA icon={faArrowRight} className="text-[12px]" />
-          </Link>
-        )}
-        <span className={href || meta ? "" : "ml-auto"}>{drag}</span>
+        {hint && <small className="truncate text-[13px] text-fg-subtle max-[560px]:hidden">{hint}</small>}
+        <Link href={href} aria-label={`Open ${title}`} className="ap-icon ml-auto size-7 text-fg-subtle">
+          <FA icon={faArrowRight} className="text-[12px]" />
+        </Link>
       </CardHeader>
-      <CardContent>{children}</CardContent>
+      <CardContent className="flex flex-1 flex-col">{children}</CardContent>
     </Card>
   );
 }
-
 
 export default function HomeView({ name }: { name: string }) {
   const sb = useMemo(api, []);
@@ -114,6 +85,10 @@ export default function HomeView({ name }: { name: string }) {
   const today = useToday();
   const [err, setErr] = useState("");
   const composer = useRef<QuickAddHandle>(null);
+  // The day looked at in the day card. Null follows today, also past midnight.
+  const [picked, setPicked] = useState<string | null>(null);
+  const day = picked && picked > today ? picked : today;
+  const [editing, setEditing] = useState(false);
   const [recentFilter, setRecentFilter] = useState<RecentKind | "all">("all");
 
   // Each card is its own query: cached, refreshed on focus, and kept in sync with the To-do page
@@ -173,8 +148,6 @@ export default function HomeView({ name }: { name: string }) {
       return (data ?? []).map((r) => r.entry_date as string);
     },
   });
-  // The badge shows the plan from Plan and billing (not the old `profiles.plan` column, which stays "free" for everyone).
-  const billingQ = useBilling();
   const calendarQ = useCalendarEvents();
   const feedsQ = useFeeds();
   const articlesQ = useArticles({ filter: "all", q: "" });
@@ -185,8 +158,6 @@ export default function HomeView({ name }: { name: string }) {
   const entries = entriesQ.data ?? EMPTY_ENTRIES;
   const chats = chatsQ.data ?? EMPTY_CHATS;
   const notes = notesQ.data ?? EMPTY_NOTES;
-  const billing = billingQ.data;
-  const planLabel = billing ? (billing.plan && billing.status !== "none" ? billing.plan.name : "Free") : null;
   const ready = !tasksQ.isPending && !entriesQ.isPending && !chatsQ.isPending;
   const loadFailed = tasksQ.isError || entriesQ.isError || chatsQ.isError;
 
@@ -206,13 +177,6 @@ export default function HomeView({ name }: { name: string }) {
     onSettled: () => qc.invalidateQueries({ queryKey: qk.journal.all }),
   });
 
-  const todays = tasks.filter((t) => t.due_date === today);
-  const doneToday = todays.filter((t) => t.done).length;
-  const pct = todays.length ? Math.round((doneToday / todays.length) * 100) : 0;
-  const overdue = tasks.filter((t) => !t.done && t.due_date && t.due_date < today);
-  const weekEnd = addDays(today, 7);
-  const upcoming = tasks.filter((t) => !t.done && t.due_date && t.due_date > today && t.due_date <= weekEnd);
-  const events = useMemo(() => groupEventsByDay(calendarQ.events).get(today) ?? [], [calendarQ.events, today]);
   const latest = (articlesQ.data?.pages[0]?.items ?? []).slice(0, 4);
   const unread = (feedsQ.data ?? []).reduce((sum, f) => sum + f.unread, 0);
   const health = homeHealth(healthQ.days, today);
@@ -220,88 +184,18 @@ export default function HomeView({ name }: { name: string }) {
 
   // Same actions as the To-do page: ticking a task here also updates the To-do page's cache, and repeating tasks schedule their next run.
   const toggle = (t: Task) => taskActions.toggle(t);
-  const addTask = (v: string) => taskActions.add({ title: v, description: "", due_date: today, priority: 5, list_id: null, recurrence: null });
-  const { layout, dragging, handleProps } = useHomeLayout();
-  const drag = (id: string, label: string) => <DragHandle label={label} {...handleProps(id)} />;
+  const addTask = (v: string) => taskActions.add({ title: v, description: "", due_date: day, priority: 5, list_id: null, recurrence: null });
+  const home = useHomeLayout();
   const first = name.split(" ")[0];
   const date = new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
 
-  const recent = recentItems(notes, chats, entries, recentFilter);
+  const recent = recentItems(notes, chats, entries, recentFilter, 5);
   const week = journalWeek(weekQ.data ?? [], today);
   const dayLetter = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString(undefined, { weekday: "narrow" });
-  const left = todays.filter((t) => !t.done).length;
-  const summary = [
-    overdue.length ? `${overdue.length} overdue` : null,
-    left ? `${left} left today` : todays.length ? "Today’s to-dos are done" : null,
-    upcoming.length ? `${upcoming.length} due this week` : null,
-    entries.length ? `${entries.length} journal ${entries.length === 1 ? "entry" : "entries"} today` : null,
-  ].filter(Boolean);
   const quiet = "m-0 flex items-center gap-2 py-1 text-[13.5px] text-fg-subtle";
 
   const cards: Record<string, ReactNode> = {
-    invites:
-      invites > 0 ? (
-        <Panel drag={drag("invites", "Shared journals")} icon={faUserGroup} title="Shared journals" href="/dashboard/journal/collaborate">
-          <p className="m-0 text-[13.5px] text-fg-muted">
-            {invites} {invites === 1 ? "invitation is" : "invitations are"} waiting for your answer.
-          </p>
-        </Panel>
-      ) : null,
-    today: (
-      <Card aria-label="Your day" className="gap-0">
-        <CardHeader className="flex flex-row items-center gap-2">
-          <FA icon={faListCheck} className="w-3.5 text-[13px] text-fg-subtle" />
-          <CardTitle className="text-[15px] leading-none tracking-[-0.01em]">Your day</CardTitle>
-          <Link href="/dashboard/todo" aria-label="Open To-do" className="ap-icon ml-auto size-7 text-fg-subtle">
-            <FA icon={faArrowRight} className="text-[12px]" />
-          </Link>
-          {drag("today", "Your day")}
-        </CardHeader>
-        <CardContent className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-6 max-[560px]:grid-cols-1 max-[560px]:justify-items-center">
-          <div className="flex flex-col items-center gap-2 pt-1">
-            <ProgressRing value={pct}>
-              <span className="font-serif text-[26px] leading-none font-semibold tracking-[-0.02em] tabular-nums">{todays.length ? `${pct}%` : "–"}</span>
-              <span className="mt-1 block text-[11.5px] text-fg-subtle">{todays.length ? `${doneToday} of ${todays.length}` : "No to-dos"}</span>
-            </ProgressRing>
-          </div>
-          <div className="w-full min-w-0">
-            {overdue.length > 0 && (
-              <>
-                <div className="mb-1 flex items-center gap-1.5 text-[13px] font-medium text-overdue">
-                  <FA icon={faChevronDown} className="text-[10px]" /> Overdue
-                </div>
-                <ul className="m-0 mb-3 list-none p-0">
-                  {overdue.map((t) => (
-                    <TaskRow key={t.id} task={t} today={today} mode="overdue" onToggle={toggle} />
-                  ))}
-                </ul>
-              </>
-            )}
-            {todays.length > 0 && (
-              <>
-                <div className="mb-1 flex items-center gap-1.5 text-[13px] font-medium text-fg-muted">
-                  <FA icon={faChevronDown} className="text-[10px]" /> Due today
-                </div>
-                <ul className="m-0 list-none p-0">
-                  {todays.map((t) => (
-                    <TaskRow key={t.id} task={t} today={today} mode="today" onToggle={toggle} />
-                  ))}
-                </ul>
-              </>
-            )}
-            {ready && todays.length === 0 && overdue.length === 0 && (
-              <div className="flex h-full min-h-[112px] flex-col items-start justify-center gap-3">
-                <p className="m-0 text-[15px] font-medium text-fg">You’re clear for today.</p>
-                <p className="m-0 -mt-1.5 text-[13.5px] text-fg-subtle">Add a to-do above, or plan the day with Naazhi.</p>
-                <button type="button" onClick={() => composer.current?.open("task")} className="chip cursor-pointer">
-                  <FA icon={faPlus} className="text-[11px]" /> Add a to-do
-                </button>
-              </div>
-            )}
-          </div>
-        </CardContent>
-      </Card>
-    ),
+    today: <DayCard today={today} day={day} onDay={setPicked} tasks={tasks} events={calendarQ.events} ready={ready} onToggle={toggle} onAdd={() => composer.current?.open("task")} />,
     recent: (
       <Card aria-label="Jump back in" className="gap-0">
         <CardHeader className="flex flex-row flex-wrap items-center gap-x-2 gap-y-3">
@@ -321,7 +215,6 @@ export default function HomeView({ name }: { name: string }) {
                 </button>
               ))}
             </span>
-            {drag("recent", "Jump back in")}
           </span>
         </CardHeader>
         <CardContent className="pt-0">
@@ -359,7 +252,7 @@ export default function HomeView({ name }: { name: string }) {
       </Card>
     ),
     journal: (
-      <Panel drag={drag("journal", "Journal")} icon={faBookOpen} title="Journal" href="/dashboard/journal" hint={week.streak > 1 ? undefined : "this week"}>
+      <Panel icon={faBookOpen} title="Journal" href="/dashboard/journal">
         <div className="flex items-baseline justify-between gap-3">
           <p className="m-0 flex items-center gap-1.5 text-[13.5px] text-fg-muted">
             {week.streak > 1 ? (
@@ -367,12 +260,12 @@ export default function HomeView({ name }: { name: string }) {
                 <FA icon={faFire} className="text-[12px] text-coral" /> {week.streak}-day streak
               </>
             ) : (
-              `${week.days.filter((d) => d.wrote).length} of 7 days written`
+              `${week.days.filter((d) => d.wrote).length} of 7 days`
             )}
           </p>
-          <span className="text-[12.5px] text-fg-subtle">{entries.length ? `${entries.length} today` : "Not yet today"}</span>
+          <span className="text-[12.5px] text-fg-subtle max-[560px]:hidden">{entries.length ? `${entries.length} today` : "Not yet today"}</span>
         </div>
-        <ol className="m-0 mt-3 grid list-none grid-cols-7 gap-1.5 p-0" aria-label="The last seven days">
+        <ol className="m-0 mt-3 mb-4 grid list-none grid-cols-7 gap-1.5 p-0" aria-label="The last seven days">
           {week.days.map((d) => (
             <li key={d.date} className="flex flex-col items-center gap-1.5">
               <span className={`text-[11.5px] ${d.today ? "font-semibold text-fg" : "text-fg-subtle"}`} aria-hidden>
@@ -389,44 +282,14 @@ export default function HomeView({ name }: { name: string }) {
             </li>
           ))}
         </ol>
-        <button type="button" onClick={() => composer.current?.open("journal")} className="chip mt-4 w-full cursor-pointer justify-center">
-          <FA icon={faPenToSquare} className="text-[12px]" /> {entries.length ? "Add another entry" : "Write today’s entry"}
+        <button type="button" onClick={() => composer.current?.open("journal")} className="chip mt-auto w-full cursor-pointer justify-center">
+          <FA icon={faPenToSquare} className="text-[12px]" /> {entries.length ? "Add more" : "Write today"}
         </button>
       </Panel>
     ),
-    insights: <InsightsCard handle={drag("insights", "Personality insights")} />,
-    schedule: (
-      <Panel drag={drag("schedule", "Up next")} icon={faCalendarDays} title="Up next" href="/dashboard/calendar">
-        {events.length === 0 && upcoming.length === 0 ? (
-          <p className={quiet}>Nothing planned this week.</p>
-        ) : (
-          <ol className="relative m-0 list-none p-0 before:absolute before:top-2 before:bottom-2 before:left-[5px] before:w-px before:bg-line">
-            {events.slice(0, 4).map((ev) => (
-              <li key={ev.id} className="relative flex gap-3 pb-3 pl-6 last:pb-0">
-                <span className="absolute top-[7px] left-0 size-[11px] rounded-full bg-fill-dark ring-[3px] ring-raised" aria-hidden />
-                <div className="min-w-0">
-                  <p className="m-0 truncate text-[14px] text-fg">{ev.title}</p>
-                  <p className="m-0 text-[12.5px] text-fg-subtle">Today · {ev.all_day ? "All day" : fmtTime(ev.start_at)}</p>
-                </div>
-              </li>
-            ))}
-            {upcoming.slice(0, 4).map((t) => (
-              <li key={t.id} className="relative flex gap-3 pb-3 pl-6 last:pb-0">
-                <span className="absolute top-[7px] left-0 size-[11px] rounded-full bg-raised ring-[1.5px] ring-line-strong" aria-hidden />
-                <div className="min-w-0">
-                  <p className="m-0 truncate text-[14px] text-fg">{t.title}</p>
-                  <p className="m-0 text-[12.5px] text-fg-subtle">
-                    Due {new Date(`${t.due_date}T12:00:00`).toLocaleDateString(undefined, { weekday: "long" })}
-                  </p>
-                </div>
-              </li>
-            ))}
-          </ol>
-        )}
-      </Panel>
-    ),
+    insights: <InsightsCard />,
     reader: (
-      <Panel drag={drag("reader", "Reader")} icon={faNewspaper} title="Reader" href="/dashboard/workspace/reader" hint={unread > 0 ? `${unread} unread` : undefined}>
+      <Panel icon={faNewspaper} title="Reader" href="/dashboard/workspace/reader" hint={unread > 0 ? `${unread} unread` : undefined}>
         {articlesQ.isPending ? (
           <p className={quiet}>Loading…</p>
         ) : latest.length === 0 ? (
@@ -450,9 +313,9 @@ export default function HomeView({ name }: { name: string }) {
       </Panel>
     ),
     health: (
-      <Panel drag={drag("health", "Health")} icon={faHeartPulse} title="Health" href="/dashboard/health" hint={health?.when}>
+      <Panel icon={faHeartPulse} title="Health" href="/dashboard/health" hint={health?.when}>
         {health ? (
-          <dl className="m-0 grid grid-cols-2 gap-3">
+          <dl className="m-0 grid grid-cols-2 gap-3 max-[560px]:grid-cols-1">
             <div>
               <dt className="text-[12px] text-fg-subtle">Steps</dt>
               <dd className="m-0 font-serif text-[26px] leading-tight font-semibold tracking-[-0.02em] tabular-nums">{health.day.steps === null ? "–" : fmtNumber(health.day.steps)}</dd>
@@ -470,45 +333,53 @@ export default function HomeView({ name }: { name: string }) {
       </Panel>
     ),
   };
-  /** One column of cards, each in a wrapper the drag code can measure. */
+  const shown = (col: HomeColumn) => home.layout[col].filter((id) => !home.hidden.includes(id));
+  // On a small screen the journal and health tiles share a row when they are next to each other.
+  const side = shown("side");
+  const pair = Math.abs(side.indexOf("journal") - side.indexOf("health")) === 1 && side.includes("journal") && side.includes("health");
   const column = (col: HomeColumn) => (
-    <div data-home-col={col} className="flex min-w-0 flex-col gap-[18px]">
-      {layout[col].map((id) =>
-        cards[id] ? (
-          <div
-            key={id}
-            data-drag-id={id}
-            data-dragging={dragging === id}
-            className={`rounded-r3 transition-[transform,box-shadow] duration-200 ease-(--ease) data-[dragging=true]:relative data-[dragging=true]:z-10 data-[dragging=true]:scale-[1.015] data-[dragging=true]:shadow-e3 data-[dragging=true]:transition-none motion-reduce:transition-none`}
-          >
-            {cards[id]}
-          </div>
-        ) : null,
-      )}
+    <div className={`grid min-w-0 content-start gap-[18px] max-[900px]:gap-3 ${col === "side" ? "max-[900px]:grid-cols-2" : ""}`}>
+      {shown(col).map((id) => (
+        <div key={id} className={`min-w-0 ${col === "side" && !(pair && (id === "journal" || id === "health")) ? "max-[900px]:col-span-2" : ""}`}>
+          {cards[id]}
+        </div>
+      ))}
     </div>
   );
 
   return (
     <div className="mx-auto w-full max-w-[1080px] pb-16 max-[700px]:pb-24">
       <TrialBanner />
-      <header className="mt-4 mb-1 max-[700px]:mt-1">
-        <p className="m-0 flex items-center gap-2 text-[14px] text-fg-subtle">
-          {greeting()}, {first}
-          {planLabel && (
-            <Badge variant="secondary" className="rounded-xs font-normal tracking-normal text-fg-muted">
-              {planLabel}
-            </Badge>
-          )}
-        </p>
-        <h1 className="m-0 mt-1 font-serif text-[clamp(30px,4vw,44px)] leading-[1.08] font-semibold tracking-[-0.03em] text-balance">{date}</h1>
-        <p className="m-0 mt-2 text-[14.5px] text-fg-muted">{summary.length ? summary.join(" · ") : "A clear day. Add something, or ask Naazhi to plan it."}</p>
-        <div className="mt-5">
-          <QuickAdd ref={composer} today={today} onTask={addTask} onJournal={(body) => addEntryMutation.mutate(body)} disabled={!ready} />
+      <header className="mt-4 mb-4 max-[700px]:mt-1">
+        <div className="flex items-end gap-3">
+          <div className="min-w-0 flex-1">
+            <p className="m-0 text-[14px] text-fg-subtle">{date}</p>
+            <h1 className="m-0 mt-1 font-serif text-[clamp(27px,3.6vw,38px)] leading-[1.1] font-semibold tracking-[-0.03em] text-balance">
+              {greeting()}
+              {first ? `, ${first}` : ""}
+            </h1>
+          </div>
+          <button type="button" aria-pressed={editing} onClick={() => setEditing((v) => !v)} className={editing ? "btn btn-primary btn-sm" : "chip cursor-pointer"}>
+            <FA icon={editing ? faCheck : faSliders} className="text-[12px]" /> {editing ? "Done" : <span>Edit<span className="max-[560px]:sr-only"> Home</span></span>}
+          </button>
         </div>
+        {!editing && (
+          <div className="mt-5">
+            <QuickAdd ref={composer} today={today} forDay={day === today ? "" : dayName(day, today).replace("Tomorrow", "tomorrow")} onTask={addTask} onJournal={(body) => addEntryMutation.mutate(body)} disabled={!ready} />
+          </div>
+        )}
       </header>
 
-      <WhatsNewCard />
-      <HomeTip />
+      {!editing && <WhatsNewCard />}
+      {!editing && invites > 0 && (
+        <Link href="/dashboard/journal/collaborate" className="mt-3 flex items-center gap-2.5 rounded-r2 bg-hover px-3 py-2.5 text-[13.5px] text-fg hover:bg-press">
+          <FA icon={faUserGroup} className="text-[13px] text-fg-subtle" />
+          <span className="flex-1">
+            {invites} shared journal {invites === 1 ? "invitation is" : "invitations are"} waiting for your answer
+          </span>
+          <FA icon={faArrowRight} className="text-[12px] text-fg-subtle" />
+        </Link>
+      )}
 
       {(err || loadFailed) && (
         <p className="form-err" role="alert">
@@ -516,10 +387,17 @@ export default function HomeView({ name }: { name: string }) {
         </p>
       )}
 
-      <div className="mt-2 grid grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)] gap-[18px] max-[900px]:grid-cols-1">
-        {column("main")}
-        {column("side")}
-      </div>
+      {editing ? (
+        <EditHome home={home} />
+      ) : (
+        <>
+          <div className="mt-3 grid grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)] gap-[18px] max-[900px]:grid-cols-1 max-[900px]:gap-3">
+            {column("main")}
+            {column("side")}
+          </div>
+          <HomeTip />
+        </>
+      )}
     </div>
   );
 }

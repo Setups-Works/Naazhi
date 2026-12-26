@@ -45,6 +45,26 @@
       "types": "./src/files.ts",
       "default": "./src/files.ts"
     },
+    "./homeDay": {
+      "types": "./src/homeDay.ts",
+      "default": "./src/homeDay.ts"
+    },
+    "./eventDraft": {
+      "types": "./src/eventDraft.ts",
+      "default": "./src/eventDraft.ts"
+    },
+    "./homeRecent": {
+      "types": "./src/homeRecent.ts",
+      "default": "./src/homeRecent.ts"
+    },
+    "./libraryFiles": {
+      "types": "./src/libraryFiles.ts",
+      "default": "./src/libraryFiles.ts"
+    },
+    "./journalWeek": {
+      "types": "./src/journalWeek.ts",
+      "default": "./src/journalWeek.ts"
+    },
     "./homeLayout": {
       "types": "./src/homeLayout.ts",
       "default": "./src/homeLayout.ts"

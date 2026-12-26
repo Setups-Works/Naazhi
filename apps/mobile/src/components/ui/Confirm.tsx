@@ -238,8 +238,8 @@ function PromptDialog({
     ]).start();
   }, [preferences.reduceMotion, scale, scrimOpacity, translateY]);
 
-  function submit() {
-    const v = value.trim();
+  function submit(typed: string = value) {
+    const v = typed.trim();
     const problem = validate?.(v) ?? (v ? null : "Please enter a value.");
     if (problem) return setErr(problem);
     resolve(v);
@@ -293,7 +293,7 @@ function PromptDialog({
               placeholderTextColor={Palette.fgFaint}
               style={[styles.input, err ? styles.inputError : null]}
               returnKeyType="done"
-              onSubmitEditing={submit}
+              onSubmitEditing={(e) => submit(e.nativeEvent.text)}
             />
             {err ? (
               <AppText variant="small" color={Palette.clayFg} style={styles.errorText}>
@@ -304,7 +304,7 @@ function PromptDialog({
 
           <View style={styles.actions}>
             <Button title="Cancel" kind="secondary" onPress={() => resolve(null)} style={styles.btn} />
-            <Button title={confirmLabel} kind="primary" onPress={submit} style={styles.btn} />
+            <Button title={confirmLabel} kind="primary" onPress={() => submit()} style={styles.btn} />
           </View>
         </Animated.View>
       </KeyboardAvoidingView>

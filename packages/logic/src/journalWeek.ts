@@ -1,4 +1,4 @@
-import { addDays } from "@untitled/logic/dates";
+import { addDays } from "./dates";
 
 export type WeekDay = { date: string; wrote: boolean; today: boolean };
 

@@ -1,5 +1,5 @@
 import { noteShareUrl, setNoteShared } from "@untitled/api-client";
-import { toDate } from "@untitled/logic";
+import { isChecklist, toDate } from "@untitled/logic";
 import type { Note } from "@untitled/types";
 import { router } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -11,7 +11,6 @@ import { runOnJS } from "react-native-worklets";
 import { FolderSheet, ManageFoldersSheet } from "./NoteOrganise";
 import { useNoteActions, useNoteFolders, useNotes, useTrashActions, useTrashedNotes } from "./queries";
 import { AppText } from "@/components/ui/AppText";
-import { AttachmentGallery } from "@/components/ui/AttachmentGallery";
 import { Banner } from "@/components/ui/Banner";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -28,7 +27,8 @@ import { Screen } from "@/components/ui/Screen";
 import { NotesAtlas } from "./NotesAtlas";
 import { NotesTrash } from "./NotesTrash";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/States";
-import { TextField } from "@/components/ui/TextField";
+import { FilterPills, type PillOption } from "@/components/ui/FilterPills";
+import { SearchField } from "@/components/ui/SearchField";
 import { Palette, Radius, Space, Tints, themedStyles, Neutral } from "@/constants/theme";
 import { api, errorMessage } from "@/lib/api";
 import { timeOf } from "@/lib/dates";
@@ -36,7 +36,7 @@ import { GlassPill } from "@/components/ui/GlassPill";
 
 const open = (id: string) => router.push({ pathname: "/note/[id]", params: { id } });
 const CATEGORIES = ["Others", "Ideas & Creativity", "Personal", "Work", "Learning", "Health"] as const;
-type NoteFilter = "all" | "pinned" | "voice";
+type NoteFilter = "all" | "pinned" | "voice" | "checklists";
 type NoteSort = "manual" | "edited" | "title";
 type NotePosition = { y: number; height: number };
 
@@ -102,7 +102,7 @@ export function NotesScreen({ edges }: { edges?: ("top" | "bottom" | "left" | "r
     const q = query.trim().toLowerCase();
     const all = notesQ.data ?? [];
     const visible = all.filter((n) =>
-      (filter === "all" || (filter === "pinned" ? n.pinned : n.kind === "voice")) &&
+      (filter === "all" || (filter === "pinned" ? n.pinned : filter === "voice" ? n.kind === "voice" : isChecklist(n.body))) &&
       (!categories.length || categories.includes(n.category)) &&
       (!withAttachments || n.attachments.length > 0) &&
       (!folderId || n.folder_id === folderId) &&
@@ -117,8 +117,26 @@ export function NotesScreen({ edges }: { edges?: ("top" | "bottom" | "left" | "r
     return visible.sort((a, b) => Number(b.pinned) - Number(a.pinned) || compare[sort](a, b));
   }, [notesQ.data, query, filter, categories, withAttachments, sort, folderId, labelsOn]);
 
-  const filtersOn = categories.length + Number(withAttachments) + Number(!!folderId) + labelsOn.length;
-  const canDrag = sort === "manual" && !query.trim() && filter === "all" && !filtersOn;
+  // One line of places to look: the filters, your folders, then the Atlas and the Trash. Picking one leaves the others.
+  const pills: PillOption<string>[] = [
+    { key: "all", label: "All" },
+    { key: "pinned", label: "Pinned" },
+    { key: "voice", label: "Voice" },
+    { key: "checklists", label: "Checklists" },
+    ...folders.map((f) => ({ key: `folder:${f.id}`, label: f.name })),
+    { key: "atlas", label: "Atlas" },
+    { key: "trash", label: "Trash", count: trashed.data?.length || undefined },
+  ];
+  const place = trashView ? "trash" : atlas ? "atlas" : folderId ? `folder:${folderId}` : filter;
+  function goToPlace(key: string) {
+    setTrashView(key === "trash");
+    setAtlas(key === "atlas");
+    setFolderOn(key.startsWith("folder:") ? key.slice(7) : null);
+    setFilter(key === "pinned" || key === "voice" || key === "checklists" ? key : "all");
+  }
+
+  const filtersOn = categories.length + Number(withAttachments) + labelsOn.length;
+  const canDrag = sort === "manual" && !query.trim() && filter === "all" && !folderId && !filtersOn;
 
   function recordPosition(id: string, event: LayoutChangeEvent) {
     const { y, height } = event.nativeEvent.layout;
@@ -204,7 +222,7 @@ export function NotesScreen({ edges }: { edges?: ("top" | "bottom" | "left" | "r
         subtitle={notesQ.data ? `${notesQ.data.length} ${notesQ.data.length === 1 ? "note" : "notes"}` : undefined}
         right={
           <>
-            <GlassPill accessibilityRole="button" accessibilityLabel={`Sort notes, currently ${sort}`} onPress={() => setSortOpen(true)} style={styles.optionsButton}>
+            <GlassPill accessibilityRole="button" accessibilityLabel={`Sort and options, sorted by ${sort}`} onPress={() => setSortOpen(true)} style={styles.optionsButton}>
               <Icon name="ellipsis" size={16} color={Palette.fgMuted} />
             </GlassPill>
             <Button title="New note" icon="plus" onPress={() => open("new")} style={styles.newBtn} />
@@ -212,28 +230,17 @@ export function NotesScreen({ edges }: { edges?: ("top" | "bottom" | "left" | "r
         }
       />
       {notesQ.data?.length ? (
-        <TextField label="Search notes" value={query} onChangeText={setQuery} placeholder="Search…" returnKeyType="search" />
+        <View style={styles.tools}>
+          <SearchField label="Search notes" value={query} onChange={setQuery} />
+          <Pressable accessibilityRole="button" accessibilityLabel={filtersOn ? `Filters, ${filtersOn} on` : "Filters"} onPress={() => setFiltersOpen(true)} style={styles.filterButton}>
+            <Icon name="sliders" size={16} color={Palette.fgMuted} />
+            {filtersOn ? <AppText variant="bodyStrong">{filtersOn}</AppText> : null}
+          </Pressable>
+        </View>
       ) : null}
+      <FilterPills label="Which notes" options={pills} value={place} onChange={goToPlace} />
 
-      <View style={styles.filters} accessibilityRole="toolbar" accessibilityLabel="Filter notes">
-        {(["all", "pinned", "voice"] as const).map((key) => (
-          <FilterPill key={key} title={{ all: "All notes", pinned: "Pinned", voice: "Voice" }[key]} selected={filter === key} onPress={() => setFilter(key)} />
-        ))}
-        <FilterPill title="Atlas" selected={atlas} onPress={() => { setAtlas((on) => !on); setTrashView(false); }} />
-        <FilterPill title="Trash" badge={trashed.data?.length || undefined} selected={trashView} onPress={() => { setTrashView((on) => !on); setAtlas(false); }} />
-        <FilterPill title="More filters" badge={filtersOn || undefined} selected={filtersOpen} onPress={() => setFiltersOpen(true)} />
-      </View>
-
-      <Sheet visible={filtersOpen} onClose={() => setFiltersOpen(false)} title="More filters">
-        {folders.length ? (
-          <>
-            <AppText variant="label" style={styles.sectionLabel}>Folder</AppText>
-            {folders.map((f) => (
-              <FilterOption key={f.id} label={f.name} selected={folderId === f.id} onPress={() => setFolderOn(folderId === f.id ? null : f.id)} />
-            ))}
-            <View style={styles.separator} />
-          </>
-        ) : null}
+      <Sheet visible={filtersOpen} onClose={() => setFiltersOpen(false)} title="Filters">
         {labels.length ? (
           <>
             <AppText variant="label" style={styles.sectionLabel}>Labels</AppText>
@@ -276,7 +283,7 @@ export function NotesScreen({ edges }: { edges?: ("top" | "bottom" | "left" | "r
           </View>
         </Pressable>
         {filtersOn ? (
-          <Pressable accessibilityRole="button" onPress={() => { setCategories([]); setWithAttachments(false); setFolderOn(null); setLabelsOn([]); }} style={styles.clearFilters}>
+          <Pressable accessibilityRole="button" onPress={() => { setCategories([]); setWithAttachments(false); setLabelsOn([]); }} style={styles.clearFilters}>
             <AppText variant="bodyStrong" color={Palette.greenFg}>Clear filters</AppText>
           </Pressable>
         ) : null}
@@ -285,7 +292,7 @@ export function NotesScreen({ edges }: { edges?: ("top" | "bottom" | "left" | "r
       <Sheet visible={sortOpen} onClose={() => setSortOpen(false)} title="Sort and options">
         <AppText variant="label" style={styles.sectionLabel}>Sort by</AppText>
         {([
-          ["manual", "Manual order", "Reorder notes from each card"],
+          ["manual", "Manual order", "Hold a note’s dots and drag to move it"],
           ["edited", "Last edited", "Recently changed first"],
           ["title", "Title A–Z", "Alphabetical order"],
         ] as const).map(([value, label, hint]) => (
@@ -361,7 +368,7 @@ export function NotesScreen({ edges }: { edges?: ("top" | "bottom" | "left" | "r
               onDragFinish={(translationY) => finishDrag(n, translationY)}
               onOpen={() => open(n.id)}
               onAction={() => setActionNote(n)}
-              onDelete={() => void moveToTrash(n)}
+              folder={folders.find((f) => f.id === n.folder_id)?.name}
             />
           ))}
         </View>
@@ -385,6 +392,7 @@ export function NotesScreen({ edges }: { edges?: ("top" | "bottom" | "left" | "r
             <OptionAction icon="clone" title="Duplicate" onPress={() => { const note = actionNote; setActionNote(null); void duplicateNote(note); }} />
             <OptionAction icon="arrow-up" title="Move up" disabled={sort !== "manual" || noteSiblings(actionNote)[0]?.id === actionNote.id} onPress={() => void moveNote(actionNote, -1)} />
             <OptionAction icon="arrow-down" title="Move down" disabled={sort !== "manual" || noteSiblings(actionNote).slice(-1)[0]?.id === actionNote.id} onPress={() => void moveNote(actionNote, 1)} />
+            <OptionAction icon="trash" title="Move to Trash" onPress={() => { const note = actionNote; setActionNote(null); void moveToTrash(note); }} />
           </View>
         ) : null}
       </Sheet>
@@ -402,22 +410,6 @@ function FilterOption({ label, selected, onPress }: { label: string; selected: b
   );
 }
 
-function FilterPill({ title, selected, badge, onPress }: { title: string; selected: boolean; badge?: number; onPress: () => void }) {
-  return (
-    <GlassPill
-      glass={!selected}
-      accessibilityRole="button"
-      accessibilityLabel={badge ? `${title}, ${badge} active filters` : title}
-      accessibilityState={{ selected }}
-      onPress={onPress}
-      style={({ pressed }) => [styles.filterPill, selected ? styles.filterPillSelected : null, pressed ? styles.pressed : null]}
-    >
-      <AppText variant="body" color={selected ? Palette.fg : Palette.fgMuted}>{title}</AppText>
-      {badge ? <View style={styles.badge}><AppText variant="small" color={Palette.onDark} style={styles.badgeText}>{badge}</AppText></View> : null}
-    </GlassPill>
-  );
-}
-
 function NoteCard({
   note,
   canDrag,
@@ -425,7 +417,7 @@ function NoteCard({
   onDragFinish,
   onOpen,
   onAction,
-  onDelete,
+  folder,
 }: {
   note: Note;
   canDrag: boolean;
@@ -433,7 +425,7 @@ function NoteCard({
   onDragFinish: (translationY: number) => void;
   onOpen: () => void;
   onAction: () => void;
-  onDelete: () => void;
+  folder?: string;
 }) {
   const dragY = useSharedValue(0);
   const dragActive = useSharedValue(0);
@@ -466,65 +458,40 @@ function NoteCard({
     });
   const tone = note.color ?? null;
   const tint = tone ? Tints[tone] : Neutral;
+  // "Others" is what a note gets when nobody picked a category, so it says nothing worth a line.
+  const about = [editedLabel(note.updated_at), folder, note.category && note.category !== "Others" ? note.category : null, ...(note.labels ?? [])].filter(Boolean).join(" · ");
   return (
     <Animated.View onLayout={onLayout} style={animatedCardStyle}>
       <Card tone={tone} onPress={onOpen} accessibilityLabel={`Open note: ${noteTitle(note)}`} style={styles.noteCard}>
-        <View style={styles.cardGrip}>
-          {canDrag ? (
-            <GestureDetector gesture={dragGesture}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`Reorder ${noteTitle(note)}`}
-                accessibilityHint="Long press and drag to change the note order. Tap for more options."
-                accessibilityActions={[{ name: "activate", label: "Open note options" }]}
-                onAccessibilityAction={onAction}
-                onPress={onAction}
-                style={styles.cardIconButton}
-              >
-                <Icon name="grip-vertical" size={15} color={Palette.fgFaint} />
-              </Pressable>
-            </GestureDetector>
-          ) : (
+        <View style={styles.cardTop}>
+          {note.kind === "voice" ? <Icon name="wave-square" size={14} color={tint.fg} /> : null}
+          <AppText variant="heading" numberOfLines={1} style={styles.noteTitle}>{noteTitle(note)}</AppText>
+          {note.pinned ? <Icon name="thumbtack" size={13} color={tint.fg} /> : null}
+          <GestureDetector gesture={dragGesture}>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={`Options for ${noteTitle(note)}`}
-              accessibilityHint="Opens note options."
+              accessibilityHint={canDrag ? "Opens note options. Hold and drag to change the order." : "Opens note options."}
               onPress={onAction}
               style={styles.cardIconButton}
             >
-              <Icon name="ellipsis" size={15} color={Palette.fgFaint} />
+              <Icon name="ellipsis" size={16} color={Palette.fgSubtle} />
             </Pressable>
-          )}
-          <View style={styles.flex} />
-          {note.pinned ? <Icon name="thumbtack" size={14} color={tint.fg} /> : null}
-          <Pressable accessibilityRole="button" accessibilityLabel={`Delete ${noteTitle(note)}`} onPress={onDelete} style={styles.cardIconButton}>
-            <Icon name="trash" size={16} color={Palette.clayFg} />
-          </Pressable>
+          </GestureDetector>
         </View>
-        <AppText variant="heading" numberOfLines={2} style={styles.noteTitle}>{noteTitle(note)}</AppText>
-        {note.kind === "voice" ? <View style={styles.metaChip}><Icon name="wave-square" size={13} color={tint.fg} /><AppText variant="small">Voice note</AppText></View> : null}
-        {note.body.trim() ? <View style={styles.preview}><Markdown text={note.body} /></View> : null}
-        {note.labels?.length ? (
-          <View style={styles.labels}>
-            {note.labels.map((l) => (
-              <View key={l} style={styles.metaChip}><Icon name="tag" size={12} color={tint.fg} /><AppText variant="small">{l}</AppText></View>
-            ))}
-          </View>
-        ) : null}
-        {note.attachments.length > 0 && note.kind !== "voice" ? (
-          <View style={styles.metaChip}><Icon name="paperclip" size={13} color={tint.fg} /><AppText variant="small">{note.attachments.length} attached</AppText></View>
-        ) : null}
-        {note.attachments.length ? <AttachmentGallery attachments={note.attachments.slice(0, 1)} /> : null}
-        <View style={[styles.cardFooter, { borderTopColor: tint.line }]}>
-          <AppText variant="bodyStrong" color={tint.fg} style={styles.category}>{note.category || "Others"}</AppText>
-          <AppText variant="small" color={Palette.fgSubtle}>{editedLabel(note.updated_at)}</AppText>
+        {note.body.trim() ? <View style={styles.preview} pointerEvents="none"><Markdown text={note.body} /></View> : null}
+        <View style={styles.about}>
+          {note.attachments.length ? <Icon name="paperclip" size={12} color={Palette.fgSubtle} /> : null}
+          <AppText variant="small" color={Palette.fgSubtle} numberOfLines={1} style={styles.aboutText}>
+            {about}
+          </AppText>
         </View>
       </Card>
     </Animated.View>
   );
 }
 
-function OptionAction({ icon, title, onPress, disabled = false }: { icon: "thumbtack" | "folder" | "clone" | "arrow-up" | "arrow-down" | "share-nodes" | "file-import"; title: string; onPress: () => void; disabled?: boolean }) {
+function OptionAction({ icon, title, onPress, disabled = false }: { icon: "thumbtack" | "folder" | "clone" | "arrow-up" | "arrow-down" | "share-nodes" | "file-import" | "trash"; title: string; onPress: () => void; disabled?: boolean }) {
   return (
     <Pressable accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} style={[styles.optionAction, disabled ? styles.optionDisabled : null]}>
       <Icon name={icon} size={16} color={Palette.fgSubtle} />
@@ -534,43 +501,32 @@ function OptionAction({ icon, title, onPress, disabled = false }: { icon: "thumb
 }
 
 const styles = themedStyles(() => ({
-  head: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  titleWithCount: { flexDirection: "row", alignItems: "center", gap: 8 },
   newBtn: { minHeight: 38, paddingHorizontal: 14 },
-  headActions: { flexDirection: "row", alignItems: "center", gap: 8 },
   optionsButton: { width: 38, height: 38, alignItems: "center", justifyContent: "center", borderRadius: Radius.r1, borderWidth: 1, borderColor: Palette.glassRing, backgroundColor: Palette.glassHi },
-  filters: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
-  filterPill: { minHeight: 42, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingHorizontal: 16, borderRadius: 999, borderWidth: 1, borderColor: Palette.glassRing, backgroundColor: Palette.glassHi },
-  filterPillSelected: { borderWidth: 2, borderColor: Palette.fillDark, backgroundColor: Palette.surface },
-  pressed: { opacity: 0.82 },
-  badge: { minWidth: 19, height: 19, borderRadius: 999, paddingHorizontal: 5, alignItems: "center", justifyContent: "center", backgroundColor: Palette.fillDark },
-  badgeText: { color: Palette.onDark, fontSize: 11, lineHeight: 14 },
   sectionLabel: { marginBottom: 4 },
   filterOption: { minHeight: 48, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 4 },
   check: { width: 22, height: 22, borderRadius: 999, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: Palette.lineStrong },
   checkSelected: { borderColor: Palette.fillDark, backgroundColor: Palette.fillDark },
   separator: { height: 1, backgroundColor: Palette.line, marginVertical: 6 },
   clearFilters: { minHeight: 48, alignItems: "center", justifyContent: "center" },
-  noteCard: { gap: 10, paddingHorizontal: 18, paddingVertical: 16 },
-  cardGrip: { minHeight: 28, flexDirection: "row", alignItems: "center", gap: 12 },
-  cardIconButton: { width: 36, height: 36, alignItems: "center", justifyContent: "center", borderRadius: Radius.pill },
-  noteTitle: { fontSize: 25, lineHeight: 29, marginTop: 1 },
-  preview: { maxHeight: 154, overflow: "hidden" },
-  metaChip: { minHeight: 30, alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 7, paddingHorizontal: 11, borderRadius: Radius.pill, backgroundColor: Palette.glassHi },
-  labels: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
-  cardFooter: { minHeight: 38, flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 10, marginTop: 3, paddingTop: 10, borderTopWidth: 1 },
-  category: { fontSize: 13, lineHeight: 18 },
+  noteCard: { gap: 6, paddingHorizontal: 16, paddingVertical: 14 },
+  cardTop: { flexDirection: "row", alignItems: "center", gap: 8 },
+  about: { flexDirection: "row", alignItems: "center", gap: 6 },
+  aboutText: { flex: 1 },
+  tools: { flexDirection: "row", alignItems: "center", gap: Space.sm },
+  filterButton: { minHeight: 44, minWidth: 44, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, paddingHorizontal: 12, borderRadius: Radius.r1, borderWidth: 1, borderColor: Palette.line },
+  cardIconButton: { width: 36, height: 36, alignItems: "center", justifyContent: "center", marginRight: -8, marginVertical: -6 },
+  noteTitle: { flex: 1, fontSize: 17, lineHeight: 23, letterSpacing: -0.2 },
+  preview: { maxHeight: 68, overflow: "hidden" },
   optionAction: { minHeight: 48, flexDirection: "row", alignItems: "center", gap: 14, paddingHorizontal: 8 },
   optionDisabled: { opacity: 0.45 },
   noteActions: { gap: 2 },
   undo: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10, paddingHorizontal: 14, borderRadius: Radius.r2, borderWidth: 1, borderColor: Palette.lineStrong, backgroundColor: Palette.surfaceMuted },
   undoText: { flex: 1 },
-  noteList: { width: "100%", gap: Space.lg },
+  noteList: { width: "100%", gap: 10 },
   sortOption: { minHeight: 58, flexDirection: "row", alignItems: "center", gap: 12 },
   sortCopy: { flex: 1, gap: 2 },
   radio: { width: 22, height: 22, borderWidth: 1, borderColor: Palette.lineStrong, borderRadius: Radius.pill, alignItems: "center", justifyContent: "center" },
   radioOn: { borderColor: Palette.greenFg },
   radioDot: { width: 12, height: 12, borderRadius: Radius.pill, backgroundColor: Palette.greenFg },
-  deleteMessage: { marginBottom: 8 },
-  flex: { flex: 1 },
 }));

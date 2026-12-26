@@ -23,8 +23,8 @@ export function SubTasks({ task }: { task: Task }) {
   const [title, setTitle] = useState("");
   const [error, setError] = useState("");
 
-  function submit() {
-    const t = title.trim();
+  function submit(typed: string = title) {
+    const t = typed.trim();
     if (!t || add.isPending) return;
     setError("");
     add.mutate(emptyDraft({ title: t, parent_id: task.id, list_id: task.list_id, due_date: task.due_date }), {
@@ -67,7 +67,7 @@ export function SubTasks({ task }: { task: Task }) {
             maxLength={300}
             returnKeyType="done"
             submitBehavior="submit"
-            onSubmitEditing={submit}
+            onSubmitEditing={(e) => submit(e.nativeEvent.text)}
             error={error || null}
           />
         </View>
@@ -76,7 +76,7 @@ export function SubTasks({ task }: { task: Task }) {
           accessibilityLabel="Add sub-task"
           accessibilityState={{ disabled: !title.trim() || add.isPending }}
           disabled={!title.trim() || add.isPending}
-          onPress={submit}
+          onPress={() => submit()}
           style={[styles.icon, styles.plus, !title.trim() ? styles.off : null]}
         >
           <Icon name="plus" size={16} color={Palette.fg} />

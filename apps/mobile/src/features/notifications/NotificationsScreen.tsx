@@ -7,10 +7,11 @@ import { useInbox, useInboxActions, type AppNotification } from "./queries";
 import { AppText } from "@/components/ui/AppText";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { BarButton, DetailBar } from "@/components/ui/DetailBar";
 import { Icon, type IconName } from "@/components/ui/Icon";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Screen } from "@/components/ui/Screen";
-import { ErrorState, LoadingState } from "@/components/ui/States";
+import { EmptyState, ErrorState, LoadingState } from "@/components/ui/States";
 import { Palette, Space, themedStyles, Neutral } from "@/constants/theme";
 import { errorMessage } from "@/lib/api";
 
@@ -36,17 +37,15 @@ export function NotificationsScreen() {
 
   return (
     <Screen onRefresh={() => void inbox.refetch()} refreshing={inbox.isRefetching}>
-      <PageHeader title="Notifications" subtitle="Team messages, invitations and new articles" />
-      <Button title="Notification settings" icon="sliders" kind="secondary" onPress={() => router.push({ pathname: "/profile", params: { section: "notifications" } })} />
+      <DetailBar label="" onClose={() => router.back()} action={<BarButton title="Settings" onPress={() => router.push({ pathname: "/profile", params: { section: "notifications" } })} />} />
+      <PageHeader title="Notifications" />
 
       {inbox.isPending ? (
         <LoadingState />
       ) : inbox.isError ? (
         <ErrorState message={errorMessage(inbox.error)} onRetry={() => void inbox.refetch()} />
       ) : inbox.data.items.length === 0 ? (
-        <AppText variant="small" color={Palette.fgSubtle}>
-          Nothing yet. Messages from the team, shared-journal invitations and new articles show up here.
-        </AppText>
+        <EmptyState icon="bell" title="You’re all caught up" hint="Messages from the team, shared journal invitations and new articles show up here." />
       ) : (
         inbox.data.items.map((n) => {
           const k = KIND[n.kind];

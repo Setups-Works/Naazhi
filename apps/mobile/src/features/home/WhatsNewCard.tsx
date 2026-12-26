@@ -143,10 +143,11 @@ const SCENES: Record<WhatsNewScene, { Picture: () => ReactNode }> = {
   subchat: { Picture: SubChatScene },
 };
 
-/** What is new, at the top of Home: the web's card with the same slides, drawn from the app's own parts. Closing it hides it until there is something newer. */
+/** What is new, at the top of Home: one line that opens into the web's slides, drawn from the app's own parts. Closing it hides it until there is something newer. */
 export function WhatsNewCard() {
   const { preferences } = useAppState();
   const [closed, setClosed] = useState<string | null>(null);
+  const [wide, setWide] = useState(false);
   const [at, setAt] = useState(0);
   useEffect(() => {
     void AsyncStorage.getItem(KEY)
@@ -158,6 +159,25 @@ export function WhatsNewCard() {
   const n = WHATS_NEW.slides.length;
   const s = WHATS_NEW.slides[at]!;
   const { Picture } = SCENES[s.scene];
+  const close = () => {
+    setClosed(WHATS_NEW.id);
+    void AsyncStorage.setItem(KEY, WHATS_NEW.id).catch(() => undefined);
+  };
+  if (!wide)
+    return (
+      <View style={styles.line}>
+        <Pressable accessibilityRole="button" accessibilityLabel={`What’s new: ${s.title}, and ${n - 1} more`} onPress={() => setWide(true)} style={styles.lineOpen}>
+          <Icon name="wand-magic-sparkles" size={13} color={Palette.fgMuted} />
+          <AppText variant="small" color={Palette.fg} numberOfLines={1} style={styles.flex}>
+            What’s new: {s.title}
+          </AppText>
+          <Icon name="chevron-right" size={13} color={Palette.fgSubtle} />
+        </Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel="Close what’s new" onPress={close} style={styles.lineClose}>
+          <Icon name="xmark" size={13} color={Palette.fgSubtle} />
+        </Pressable>
+      </View>
+    );
   return (
     <View style={styles.card}>
       <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" pointerEvents="none" style={styles.picture}>
@@ -172,10 +192,7 @@ export function WhatsNewCard() {
             accessibilityRole="button"
             accessibilityLabel="Close what’s new"
             hitSlop={12}
-            onPress={() => {
-              setClosed(WHATS_NEW.id);
-              void AsyncStorage.setItem(KEY, WHATS_NEW.id).catch(() => undefined);
-            }}
+            onPress={close}
           >
             <Icon name="xmark" size={14} color={Palette.fgSubtle} />
           </Pressable>
@@ -205,6 +222,9 @@ export function WhatsNewCard() {
 }
 
 const styles = themedStyles(() => ({
+  line: { flexDirection: "row", alignItems: "center", borderRadius: Radius.r2, backgroundColor: Palette.surfaceMuted },
+  lineOpen: { flex: 1, minHeight: 44, flexDirection: "row", alignItems: "center", gap: 10, paddingLeft: 12 },
+  lineClose: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   card: { borderRadius: Radius.r3, borderWidth: 1, borderColor: Palette.line, backgroundColor: Palette.surface, overflow: "hidden" },
   picture: { height: 236, backgroundColor: Palette.surfaceMuted, borderBottomWidth: 1, borderBottomColor: Palette.line, padding: Space.md, justifyContent: "center", overflow: "hidden" },
   words: { padding: Space.md, gap: 6 },

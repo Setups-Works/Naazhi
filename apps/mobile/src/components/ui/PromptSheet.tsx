@@ -11,6 +11,7 @@ export function PromptSheet({
   label,
   initial = "",
   cta = "Save",
+  maxLength = 80,
   onSubmit,
   onClose,
 }: {
@@ -19,17 +20,18 @@ export function PromptSheet({
   label: string;
   initial?: string;
   cta?: string;
+  maxLength?: number;
   onSubmit: (value: string) => void;
   onClose: () => void;
 }) {
   return (
     <Sheet visible={visible} onClose={onClose} title={title}>
-      {visible ? <Form label={label} initial={initial} cta={cta} onSubmit={onSubmit} /> : null}
+      {visible ? <Form label={label} initial={initial} cta={cta} maxLength={maxLength} onSubmit={onSubmit} /> : null}
     </Sheet>
   );
 }
 
-function Form({ label, initial, cta, onSubmit }: { label: string; initial: string; cta: string; onSubmit: (v: string) => void }) {
+function Form({ label, initial, cta, maxLength, onSubmit }: { label: string; initial: string; cta: string; maxLength: number; onSubmit: (v: string) => void }) {
   const [value, setValue] = useState(initial);
   return (
     <>
@@ -38,9 +40,10 @@ function Form({ label, initial, cta, onSubmit }: { label: string; initial: strin
         value={value}
         onChangeText={setValue}
         autoFocus
-        maxLength={80}
+        maxLength={maxLength}
         returnKeyType="done"
-        onSubmitEditing={() => value.trim() && onSubmit(value.trim())}
+        // The event's own text: autocorrect can change the last word after `value` was read.
+        onSubmitEditing={(e) => e.nativeEvent.text.trim() && onSubmit(e.nativeEvent.text.trim())}
       />
       <Button title={cta} disabled={!value.trim()} onPress={() => onSubmit(value.trim())} style={{ marginTop: 14 }} />
     </>

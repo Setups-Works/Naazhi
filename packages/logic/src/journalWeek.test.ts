@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { journalWeek } from "../../src/features/home/journalWeek";
+import { journalWeek } from "./journalWeek";
 
 const T = "2026-11-17";
 

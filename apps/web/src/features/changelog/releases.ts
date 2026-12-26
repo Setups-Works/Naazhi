@@ -23,6 +23,20 @@ export type Release = {
 export const RELEASES: Release[] = [
   {
     date: "2026-12-26",
+    title: "A calmer Home, and pages that match",
+    summary: "Home now shows your day first, and Notes, Library, Calendar and Reader share one simple layout.",
+    tone: "blue",
+    changes: [
+      { kind: "improved", platform: "web", text: "Home is redrawn: one box to add a to-do, write in your journal or ask Naazhi, then seven days of events and to-dos to pick from." },
+      { kind: "new", platform: "web", text: "Edit Home lets you move sections or hide the ones you don’t use. It is remembered in this browser." },
+      { kind: "improved", platform: "web", text: "Notes, Library, Calendar and Reader have the same title, main button and filters, and fit a phone screen better." },
+      { kind: "improved", platform: "web", text: "Library can show only audio, and search also finds a file by the note or chat it is in." },
+      { kind: "fixed", platform: "web", text: "If deleting a file in Library fails, your note or chat no longer ends up with a broken link." },
+      { kind: "improved", platform: "desktop", text: "The Mac and Windows apps have the new Home and pages too." },
+    ],
+  },
+  {
+    date: "2026-12-26",
     title: "Android widgets show up again",
     summary: "A small update that fixes home-screen widgets on Android.",
     tone: "clay",

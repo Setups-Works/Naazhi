@@ -7,6 +7,8 @@ import NotionImport from "../../features/settings/pages/NotionImport";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Icon as FA } from "@/components/ui/Icon";
+import { Skeleton } from "@/components/ui/skeleton";
+import PageHeader, { EmptyPage, FilterPills } from "./PageHeader";
 import {
   faCheck,
   faDiagramProject,
@@ -18,7 +20,6 @@ import {
   faFileImport,
   faFolder,
   faFolderPlus,
-  faTag,
   faFileExport,
   faFileLines,
   faListUl,
@@ -39,6 +40,7 @@ import {
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../lib/api/client";
 import { qk } from "../../lib/query/keys";
+import { isChecklist } from "@untitled/logic";
 import { useRealtimeInvalidate } from "../../hooks/useRealtimeInvalidate";
 import { useDraftText } from "../../hooks/useDraft";
 import type { Attachment, Note } from "../../lib/workspace";
@@ -56,7 +58,6 @@ type Mode = "notes" | "trash" | "atlas";
 const TRASH_DAYS = 30;
 type Sort = "manual" | "edited" | "created" | "title";
 type View = "gallery" | "list";
-const isChecklist = (n: Note) => /^\s*[-*] \[[ xX]\] /m.test(n.body);
 const MAX_BYTES = 10 * 1024 * 1024;
 const EMPTY_NOTES: Note[] = []; // stable reference while the query loads
 
@@ -416,7 +417,7 @@ export default function NotesView() {
     const list = notes.filter(
       (n) =>
         (filter === "all" ||
-          (filter === "pinned" ? n.pinned : filter === "voice" ? n.kind === "voice" : filter === "shared" ? !!n.share_token : isChecklist(n))) &&
+          (filter === "pinned" ? n.pinned : filter === "voice" ? n.kind === "voice" : filter === "shared" ? !!n.share_token : isChecklist(n.body))) &&
         (!cats.length || cats.includes(n.category)) &&
         (!withFiles || n.attachments.length > 0) &&
         (folder === null || n.folder_id === folder) &&
@@ -448,8 +449,17 @@ export default function NotesView() {
 
   const current = openId && openId !== "new" ? notes.find((n) => n.id === openId) : undefined;
   const filtersOn = cats.length + (withFiles ? 1 : 0);
+  const folderName = folder ? folders.find((f) => f.id === folder)?.name : undefined;
+  const showAll = () => {
+    setQ("");
+    setFilter("all");
+    setCats([]);
+    setWithFiles(false);
+    setLabelsOn([]);
+    setFolder(null);
+  };
   const pills: [Filter, string][] = [
-    ["all", "All notes"],
+    ["all", "All"],
     ["pinned", "Pinned"],
     ["voice", "Voice"],
     ["checklists", "Checklists"],
@@ -542,16 +552,8 @@ export default function NotesView() {
 
       {mode === "trash" ? (
         <section aria-label="Trash">
-          <div className="nt-head">
-            <span className="nt-tile" aria-hidden>
-              <FA icon={faTrash} />
-            </span>
-            <h1 className="nt-h1">Trash</h1>
-            <p className="nt-count">
-              {trashed.length} {trashed.length === 1 ? "note" : "notes"}
-            </p>
-          </div>
-          <div className="mt-5 flex items-center justify-between gap-3 rounded-r3 bg-side px-4 py-3 text-[14px] text-ink-2 max-[600px]:flex-wrap">
+          <PageHeader title="Trash" note={`${trashed.length} ${trashed.length === 1 ? "note" : "notes"}`} />
+          <div className="flex items-center justify-between gap-3 rounded-r3 bg-side px-4 py-3 text-[14px] text-ink-2 max-[600px]:flex-wrap">
             <span>Notes in the Trash are deleted for good after {TRASH_DAYS} days.</span>
             <button type="button" className="btn btn-secondary btn-sm" disabled={!trashed.length} onClick={emptyTrash}>
               Empty Trash
@@ -591,13 +593,7 @@ export default function NotesView() {
         </section>
       ) : mode === "atlas" ? (
         <section aria-label="Atlas">
-          <div className="nt-head">
-            <span className="nt-tile" aria-hidden>
-              <FA icon={faDiagramProject} />
-            </span>
-            <h1 className="nt-h1">Atlas</h1>
-            <p className="nt-count">How your notes connect</p>
-          </div>
+          <PageHeader title="Atlas" note="How your notes connect" />
           <NotesAtlas
             notes={notes}
             folders={folders}
@@ -609,33 +605,71 @@ export default function NotesView() {
         </section>
       ) : (
         <>
-      <div className="nt-head">
-        <span className="nt-tile" aria-hidden>
-          <FA icon={faFileLines} />
-        </span>
-        <h1 className="nt-h1">Notes</h1>
-        <p className="nt-count">
-          <FA icon={faFileLines} /> {notes.length} {notes.length === 1 ? "note" : "notes"}
-        </p>
-        <div className="nt-tools">
-          <div className="tdo-tabs" role="group" aria-label="Layout">
+      <PageHeader
+        title={folderName ?? "Notes"}
+        note={ready ? `${shown.length} ${shown.length === 1 ? "note" : "notes"}` : undefined}
+        action={
+          <div className="nt-split">
+            <button className="btn btn-primary btn-sm" onClick={() => capture(true)}>
+              <FA icon={faPlus} /> New note
+            </button>
+            <Menu label="More ways to add a note" trigger={<FA icon={faChevronDown} />} className="nt-split-menu">
+              <MenuItem onSelect={() => capture(true)}>
+                <span>
+                  <FA icon={faFileLines} /> New note
+                </span>
+                <kbd>⌘E</kbd>
+              </MenuItem>
+              <MenuItem onSelect={toggleRecord}>
+                <span>
+                  <FA icon={faMicrophone} /> Voice note
+                </span>
+              </MenuItem>
+              <MenuSeparator />
+              <MenuItem onSelect={() => img.current?.click()}>
+                <span>
+                  <FA icon={faImage} /> Note from image
+                </span>
+              </MenuItem>
+              <MenuItem onSelect={() => img.current?.click()}>
+                <span>
+                  <FA icon={faPaperclip} /> Note from file
+                </span>
+              </MenuItem>
+            </Menu>
+          </div>
+        }
+      />
+      {recording && (
+        <div role="status" className="mb-4 flex items-center gap-3 rounded-r2 bg-hover px-3.5 py-2 text-[14px]">
+          <span aria-hidden className="size-2.5 animate-pulse rounded-full bg-rec motion-reduce:animate-none" />
+          <span className="flex-1">
+            Recording a voice note <span className="tabular-nums text-ink-3">{Math.floor(secs / 60)}:{String(secs % 60).padStart(2, "0")}</span>
+          </span>
+          <button type="button" className="btn btn-primary btn-sm" onClick={toggleRecord}>
+            <FA icon={faStop} /> Stop and save
+          </button>
+        </div>
+      )}
+      {/* The sidebar has the search on a wide screen; on a small one the sidebar is closed. */}
+      <label className="nt-search mb-2 min-[901px]:hidden">
+        <FA icon={faMagnifyingGlass} />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search notes" aria-label="Search notes" />
+      </label>
+      <div className="tdo-bar">
+          <div className="tdo-tabs shrink-0" role="group" aria-label="Layout">
             <button type="button" aria-pressed={view === "gallery"} onClick={() => setView("gallery")}>
-              <FA icon={faTableCells} /> Gallery
+              <FA icon={faTableCells} /> <span className="max-[560px]:sr-only">Gallery</span>
             </button>
             <button type="button" aria-pressed={view === "list"} onClick={() => setView("list")}>
-              <FA icon={faListUl} /> List
+              <FA icon={faListUl} /> <span className="max-[560px]:sr-only">List</span>
             </button>
           </div>
-          <div className="nt-pills" role="group" aria-label="Filter notes">
-            {pills.map(([k, l]) => (
-              <button key={k} data-on={filter === k} aria-pressed={filter === k} onClick={() => setFilter(k)}>
-                {l}
-              </button>
-            ))}
+        <div className="tdo-tools min-w-0 max-[560px]:gap-0 max-[560px]:overflow-x-auto max-[560px]:[scrollbar-width:none]">
             <Menu
               label="More filters"
-              trigger={<>More filters{filtersOn > 0 && <b className="nt-badge">{filtersOn}</b>}</>}
-              className="nt-pill-menu"
+              trigger={<>Filter{filtersOn > 0 && <b className="nt-badge">{filtersOn}</b>} <FA icon={faChevronDown} /></>}
+              className="tdo-drop"
             >
               <MenuLabel>Category</MenuLabel>
               {CATEGORIES.map((c) => (
@@ -666,10 +700,10 @@ export default function NotesView() {
               label="Labels"
               trigger={
                 <>
-                  <FA icon={faTag} /> Labels{labelsOn.length > 0 && <b className="nt-badge">{labelsOn.length}</b>}
+                  Labels{labelsOn.length > 0 && <b className="nt-badge">{labelsOn.length}</b>} <FA icon={faChevronDown} />
                 </>
               }
-              className="nt-pill-menu"
+              className="tdo-drop"
             >
               {labels.length === 0 ? (
                 <MenuLabel>No labels yet. Add one from a note.</MenuLabel>
@@ -686,15 +720,14 @@ export default function NotesView() {
               )}
               {labelsOn.length > 0 && <MenuItem onSelect={() => setLabelsOn([])}>Clear labels</MenuItem>}
             </Menu>
-          </div>
           <Menu
             label="Sort and options"
             trigger={
               <>
-                {SORT_LABEL[sort]} <FA icon={faChevronDown} />
+                <span className="whitespace-nowrap">{SORT_LABEL[sort]}</span> <FA icon={faChevronDown} />
               </>
             }
-            className="nt-sort"
+            className="tdo-drop"
           >
             <MenuLabel>Sort by</MenuLabel>
             <MenuRadioGroup value={sort} onValueChange={(v) => setSort(v as Sort)}>
@@ -712,35 +745,6 @@ export default function NotesView() {
               ))}
             </MenuRadioGroup>
           </Menu>
-          <div className="nt-split">
-            <button className="btn btn-primary btn-sm" onClick={() => capture(true)}>
-              <FA icon={faPlus} /> New note
-            </button>
-            <Menu label="More ways to add a note" trigger={<FA icon={faChevronDown} />} className="nt-split-menu">
-              <MenuItem onSelect={() => capture(true)}>
-                <span>
-                  <FA icon={faFileLines} /> New note
-                </span>
-                <kbd>⌘E</kbd>
-              </MenuItem>
-              <MenuItem onSelect={toggleRecord}>
-                <span>
-                  <FA icon={faMicrophone} /> Voice note
-                </span>
-              </MenuItem>
-              <MenuSeparator />
-              <MenuItem onSelect={() => img.current?.click()}>
-                <span>
-                  <FA icon={faImage} /> Note from image
-                </span>
-              </MenuItem>
-              <MenuItem onSelect={() => img.current?.click()}>
-                <span>
-                  <FA icon={faPaperclip} /> Note from file
-                </span>
-              </MenuItem>
-            </Menu>
-          </div>
           <Menu label="Page options" trigger={<FA icon={faEllipsis} />} className="nt-more">
             <MenuItem onSelect={() => (selecting ? stopSelecting() : setSelecting(true))}>
               <span>
@@ -761,6 +765,17 @@ export default function NotesView() {
           </Menu>
         </div>
       </div>
+      <FilterPills label="Filter notes" options={pills} value={filter} onChange={setFilter}>
+        <span aria-hidden className="mx-1.5 h-4 w-px shrink-0 bg-line-2" />
+        {folders.map((f) => (
+          <button key={f.id} type="button" aria-pressed={folder === f.id} onClick={() => setFolder(folder === f.id ? null : f.id)} className="flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-pill px-3 text-[13px] whitespace-nowrap text-ink-2 hover:bg-hover aria-pressed:bg-ink aria-pressed:text-paper">
+            <FA icon={faFolder} className="text-[12px]" /> {f.name}
+          </button>
+        ))}
+        <button type="button" onClick={newFolder} className="flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-pill px-3 text-[13px] whitespace-nowrap text-ink-3 hover:bg-hover hover:text-ink">
+          <FA icon={faFolderPlus} className="text-[12px]" /> New folder
+        </button>
+      </FilterPills>
 
       {notionOpen && (
         <Modal label="Import from Notion" onClose={() => setNotionOpen(false)}>
@@ -768,12 +783,6 @@ export default function NotesView() {
           <NotionImport returnTo="/dashboard/notes" />
         </Modal>
       )}
-
-      <div className="nt-folders">
-        <button type="button" className="nt-newfolder" onClick={newFolder}>
-          <FA icon={faPlus} /> New folder
-        </button>
-      </div>
 
       {err && (
         <p className="form-err" role="alert">
@@ -881,12 +890,36 @@ export default function NotesView() {
               </footer>
             </article>
           ))}
-          {ready && shown.length === 0 && (
-            <p className="ap-none nt-empty">
-              {notes.length ? "No notes match those filters." : "No notes yet — jot your first one below."}
-            </p>
-          )}
         </div>
+        {!ready && !notesQ.isError && (
+          <div className="grid grid-cols-3 gap-3.5 max-[1000px]:grid-cols-2 max-[760px]:grid-cols-1" aria-label="Loading your notes">
+            {[0, 1, 2].map((i) => (
+              <Skeleton key={i} className="h-36 rounded-r3" />
+            ))}
+          </div>
+        )}
+        {ready && shown.length === 0 &&
+          (notes.length ? (
+            <EmptyPage
+              title="No notes match"
+              text="Try another word or filter."
+              action={
+                <button type="button" className="btn btn-secondary btn-sm" onClick={showAll}>
+                  Show all notes
+                </button>
+              }
+            />
+          ) : (
+            <EmptyPage
+              title="No notes yet"
+              text="Write down an idea, record your voice, or start from a photo."
+              action={
+                <button type="button" className="btn btn-primary btn-sm" onClick={() => capture(true)}>
+                  <FA icon={faPlus} /> New note
+                </button>
+              }
+            />
+          ))}
 
         {current && (
           <NoteEditor

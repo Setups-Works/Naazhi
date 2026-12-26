@@ -32,9 +32,9 @@ export function SearchScreen() {
   const groups = useMemo(() => {
     const t = q.trim();
     const match = (...parts: (string | null | undefined)[]) => !t || parts.some((p) => p && norm(p).includes(norm(t)));
-    const pages: Hit[] = NAV.filter((n) => match(n.title)).map((n) => ({ id: `p-${n.key}`, title: n.title, sub: "Page", icon: n.icon, go: go(n.href) }));
-    if (!t) return [["Pages & actions", pages]] as [string, Hit[]][];
-    const out: [string, Hit[]][] = [["Pages & actions", pages]];
+    const pages: Hit[] = NAV.filter((n) => match(n.title)).map((n) => ({ id: `p-${n.key}`, title: n.title, icon: n.icon, go: go(n.href) }));
+    if (!t) return [["Go to", pages]] as [string, Hit[]][];
+    const out: [string, Hit[]][] = [["Go to", pages]];
     out.push([
       "Tasks",
       (tasks.data ?? [])
@@ -121,7 +121,7 @@ const styles = themedStyles(() => ({
   list: { paddingHorizontal: Space.lg, paddingBottom: Space.xxl, gap: Space.lg },
   group: { gap: 10 },
   rows: { borderWidth: 1, borderColor: Palette.line, borderRadius: Radius.r3, overflow: "hidden", backgroundColor: Palette.surface },
-  row: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 14, paddingVertical: 11, minHeight: 52 },
+  row: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 14, paddingVertical: 11, minHeight: 48 },
   line: { borderTopWidth: 1, borderTopColor: Palette.line },
   pressed: { backgroundColor: Palette.surfaceMuted },
   text: { flex: 1, gap: 2 },

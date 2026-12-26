@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Icon as FA } from "@/components/ui/Icon";
 import type { IconDefinition } from "@fortawesome/fontawesome-svg-core";
 import {
@@ -33,7 +33,7 @@ const ICONS: Record<Observation["icon"], IconDefinition> = {
 };
 
 /** Personality insights, worked out from the user's own journal, notes and tasks. Nothing leaves the browser. */
-export default function InsightsCard({ handle }: { handle?: ReactNode }) {
+export default function InsightsCard() {
   const sb = useMemo(api, []);
   const [data, setData] = useState<{ tasks: InTask[]; entries: InEntry[]; notes: InNote[] } | null>(null);
   const [err, setErr] = useState(false);
@@ -77,7 +77,6 @@ export default function InsightsCard({ handle }: { handle?: ReactNode }) {
             </button>
           </span>
         )}
-        {handle}
       </span>
     </div>
   );

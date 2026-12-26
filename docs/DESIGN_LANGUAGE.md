@@ -16,7 +16,8 @@ The look follows the paper-and-ink reference design (Home, Journal, Notes, To-do
 | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
 | App shell (icon rail, sidebar, breadcrumb) | `apps/web/src/components/app/AppNav.tsx` (`sb`, `ap-top`)                                                    |
 | Page header: big title, muted subtitle, underlined tabs with tools on the right | `apps/web/src/components/app/todo/TodoApp.tsx` (`tdo-title`, `tdo-bar`, `tdo-tabs`) |
-| Collection page: icon tile, title, count, filter pills, sort, primary button, card grid | `apps/web/src/components/app/NotesView.tsx` (`nt-tile`, `nt-h1`, `nt-tools`) |
+| Page top, filter pills and empty page (use these for every new page) | `PageHeader`, `FilterPills`, `EmptyPage` in `apps/web/src/components/app/PageHeader.tsx`; app: `components/ui/FilterPills.tsx`, `SearchField.tsx` |
+| Collection page: title and count left, main button right, tabs and tools, filter pills, card grid | `apps/web/src/components/app/NotesView.tsx`, `LibraryView.tsx` |
 | Sections as header rows over hairline rows (no cards) | `Section` in `apps/web/src/components/app/todo/Views.tsx` (`tv-sec-h`, `ti`)                 |
 | Dashboard cards                          | `Panel` in `apps/web/src/components/app/HomeView.tsx`                                                         |
 | Centred writing column + flat composer   | `apps/web/src/components/app/JournalView.tsx` (`jr-title`, `jr-compose`)                                      |

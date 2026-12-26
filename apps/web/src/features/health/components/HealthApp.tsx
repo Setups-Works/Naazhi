@@ -6,6 +6,7 @@ import { isoDate } from "../../../lib/dates";
 import { toneClass } from "../../../lib/tones";
 import { daysInRange, dayRange, HEALTH_SPAN, hasReading, healthOverview, metricsRecorded, rangeForDay, rangeMeta, SOURCE_LABEL, summarizeHealth, type HealthRange } from "../format";
 import { useHealthDays } from "../queries";
+import PageHeader from "../../../components/app/PageHeader";
 import HealthActions from "./HealthActions";
 import HealthRings, { MiniRings } from "./HealthRings";
 import HealthSources from "./HealthSources";
@@ -31,13 +32,7 @@ export default function HealthApp() {
 
   return (
     <div className="mx-auto w-full max-w-[1120px]">
-      <header className="mb-[18px] flex flex-wrap items-end justify-between gap-3">
-        <div className="flex flex-col gap-1">
-          <h1 className="m-0 text-[28px] leading-tight font-semibold tracking-[-0.02em]">Health</h1>
-          <p className="text-[14px] text-ink-3">{latest ? `Synced from ${SOURCE_LABEL[latest.source]}, ${synced}` : "Activity, sleep and heart rate from your phone"}</p>
-        </div>
-        {latest && <HealthActions range={range} />}
-      </header>
+      <PageHeader title="Health" note={latest ? `Synced from ${SOURCE_LABEL[latest.source]}, ${synced}` : "Activity, sleep and heart rate from your phone"} action={latest && <HealthActions range={range} />} />
 
       {isError ? (
         <p className="rounded-r3 border bg-paper p-4 text-[14px] text-critical" role="alert">

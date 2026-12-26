@@ -27,8 +27,8 @@ const ANN_KEY = "naazhi.announcements.dismissed";
 type Announcement = { id: string; message: string; tone: string };
 const TONE_ICON: Record<string, IconName> = { info: "bullhorn", success: "circle-check", warning: "triangle-exclamation" };
 
-/** One tip a day and the admin's announcements, at the top of Home. Each is hidden by its switch in Settings → General. */
-export function HomeNotices() {
+/** The admin's announcements at the top of Home, and one tip a day at its end. Each is hidden by its switch in Settings → General. */
+export function HomeNotices({ part }: { part: "announcements" | "tip" }) {
   const { preferences } = useAppState();
   const [tipGone, setTipGone] = useState<boolean | null>(null);
   const [dismissed, setDismissed] = useState<string[] | null>(null);
@@ -41,7 +41,7 @@ export function HomeNotices() {
 
   const ann = useQuery({
     queryKey: ["announcements"],
-    enabled: preferences.homeAnnouncements,
+    enabled: part === "announcements" && preferences.homeAnnouncements,
     staleTime: 5 * 60_000,
     queryFn: async () =>
       (await dbQuery<Announcement[]>({
@@ -54,9 +54,9 @@ export function HomeNotices() {
       })) ?? [],
   });
 
-  const shown = preferences.homeAnnouncements && dismissed ? (ann.data ?? []).filter((a) => !dismissed.includes(a.id)) : [];
+  const shown = part === "announcements" && preferences.homeAnnouncements && dismissed ? (ann.data ?? []).filter((a) => !dismissed.includes(a.id)) : [];
   const days = Math.floor(new Date(`${day}T12:00:00`).getTime() / 86_400_000);
-  const tip = preferences.homeTips && tipGone === false ? TIPS[days % TIPS.length] : null;
+  const tip = part === "tip" && preferences.homeTips && tipGone === false ? TIPS[days % TIPS.length] : null;
   if (!tip && shown.length === 0) return null;
 
   const dismiss = (id: string) => {

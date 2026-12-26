@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { recentItems } from "../../src/features/home/recent";
+import { recentItems } from "./homeRecent";
 
 const notes = [{ id: "n1", title: "Weekly plan", updated_at: "2026-11-17T09:00:00Z" }, { id: "n2", title: "  ", updated_at: "2026-11-15T09:00:00Z" }];
 const chats = [{ id: "c1", title: "Plan my week", updated_at: "2026-11-17T10:00:00Z" }];

@@ -26,8 +26,8 @@ function PickRow({ label, on, role, onPress }: { label: string; on: boolean; rol
 
 function AddField({ label, cta, maxLength, busy = false, onAdd }: { label: string; cta: string; maxLength: number; busy?: boolean; onAdd: (v: string) => void }) {
   const [value, setValue] = useState("");
-  const submit = () => {
-    const v = value.trim();
+  const submit = (typed: string = value) => {
+    const v = typed.trim();
     if (!v || busy) return;
     onAdd(v);
     setValue("");
@@ -35,9 +35,9 @@ function AddField({ label, cta, maxLength, busy = false, onAdd }: { label: strin
   return (
     <View style={styles.add}>
       <View style={styles.flex}>
-        <TextField label={label} value={value} onChangeText={setValue} maxLength={maxLength} autoCorrect={false} returnKeyType="done" onSubmitEditing={submit} />
+        <TextField label={label} value={value} onChangeText={setValue} maxLength={maxLength} autoCorrect={false} returnKeyType="done" onSubmitEditing={(e) => submit(e.nativeEvent.text)} />
       </View>
-      <Button title={cta} kind="secondary" loading={busy} disabled={!value.trim()} onPress={submit} />
+      <Button title={cta} kind="secondary" loading={busy} disabled={!value.trim()} onPress={() => submit()} />
     </View>
   );
 }
@@ -146,13 +146,13 @@ function Manage() {
 
 function Rename({ folder, busy, onSave }: { folder: NoteFolder; busy: boolean; onSave: (name: string) => void }) {
   const [name, setName] = useState(folder.name);
-  const save = () => name.trim() && onSave(name.trim());
+  const save = (typed: string = name) => typed.trim() && onSave(typed.trim());
   return (
     <View style={styles.add}>
       <View style={styles.flex}>
-        <TextField label="Folder name" value={name} onChangeText={setName} maxLength={FOLDER_MAX} autoFocus autoCorrect={false} returnKeyType="done" onSubmitEditing={save} />
+        <TextField label="Folder name" value={name} onChangeText={setName} maxLength={FOLDER_MAX} autoFocus autoCorrect={false} returnKeyType="done" onSubmitEditing={(e) => save(e.nativeEvent.text)} />
       </View>
-      <Button title="Save" loading={busy} disabled={!name.trim()} onPress={save} />
+      <Button title="Save" loading={busy} disabled={!name.trim()} onPress={() => save()} />
     </View>
   );
 }

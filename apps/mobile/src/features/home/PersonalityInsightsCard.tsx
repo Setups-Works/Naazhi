@@ -1,6 +1,6 @@
 import { analyse, type Axis, type Observation } from "@untitled/logic";
 import { router } from "expo-router";
-import { Fragment, useMemo, useState, type ReactNode } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import Svg, { Line, Polygon, Text as SvgText } from "react-native-svg";
 
@@ -24,11 +24,13 @@ const OBSERVATION_ICONS: Record<Observation["icon"], IconName> = {
   calendar: "calendar-days",
 };
 
-export function PersonalityInsightsCard({ handle }: { handle?: ReactNode }) {
+export function PersonalityInsightsCard() {
   const tasksQ = useTasks();
   const journalQ = useJournal();
   const notesQ = useNotes();
   const [page, setPage] = useState(0);
+  // Two lines on Home until the person asks for the chart and the patterns.
+  const [open, setOpen] = useState(false);
   const result = useMemo(() => {
     if (!tasksQ.data || !journalQ.data || !notesQ.data) return null;
     return analyse(tasksQ.data, journalQ.data, notesQ.data);
@@ -43,7 +45,7 @@ export function PersonalityInsightsCard({ handle }: { handle?: ReactNode }) {
           <Icon name="wand-magic-sparkles" size={15} color={Palette.fgMuted} />
           <AppText variant="bodyStrong">Personality insights</AppText>
         </View>
-        {result?.enough ? (
+        {result?.enough && open ? (
           <View style={styles.pager}>
             <Pressable
               accessibilityRole="button"
@@ -67,7 +69,6 @@ export function PersonalityInsightsCard({ handle }: { handle?: ReactNode }) {
             </Pressable>
           </View>
         ) : null}
-        {handle}
       </View>
 
       {pending ? (
@@ -85,6 +86,16 @@ export function PersonalityInsightsCard({ handle }: { handle?: ReactNode }) {
             <Button title="To-do" kind="secondary" onPress={() => router.navigate("/todo")} />
           </View>
         </View>
+      ) : result && !open ? (
+        <Pressable accessibilityRole="button" accessibilityLabel={`${result.name}. ${result.summary} See your insights`} onPress={() => setOpen(true)} style={styles.closed}>
+          <View style={styles.flex}>
+            <AppText variant="heading">{result.name}</AppText>
+            <AppText variant="small" color={Palette.fgMuted}>
+              {result.summary}
+            </AppText>
+          </View>
+          <Icon name="chevron-down" size={15} color={Palette.fgSubtle} />
+        </Pressable>
       ) : result ? (
         <>
           {page === 0 ? <ProfilePage result={result} /> : <PatternsPage observations={result.observations} words={result.words} />}
@@ -224,6 +235,8 @@ const styles = themedStyles(() => ({
   card: { gap: 0, paddingHorizontal: 18, paddingVertical: 0, overflow: "hidden" },
   header: { minHeight: 58, flexDirection: "row", justifyContent: "flex-start", alignItems: "center", borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: Palette.line },
   headerTitle: { flex: 1, flexDirection: "row", alignItems: "center", gap: 9 },
+  flex: { flex: 1, gap: 2 },
+  closed: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 16 },
   pager: { flexDirection: "row", alignItems: "center", gap: 4 },
   pageButton: { width: 34, height: 40, alignItems: "center", justifyContent: "center" },
   empty: { gap: 16, paddingTop: 18, paddingBottom: 4 },

@@ -3,6 +3,7 @@
 import { Icon as FA } from "@/components/ui/Icon";
 import { faChevronLeft, faChevronRight, faListCheck, faPlus } from "@fortawesome/free-solid-svg-icons";
 import { Tabs, TabsList, TabsTrigger } from "../../../components/ui/Tabs";
+import PageHeader from "../../../components/app/PageHeader";
 import { CALENDAR_VIEWS, type CalendarViewMode } from "../types";
 
 export default function CalendarHeader({
@@ -26,45 +27,43 @@ export default function CalendarHeader({
   onNext: () => void;
   onNewEvent: () => void;
 }) {
-  const round =
-    "grid size-[38px] shrink-0 place-items-center rounded-full text-[14px] text-fg-muted transition-colors hover:bg-surface-muted hover:text-fg";
+  const step = "grid size-9 shrink-0 cursor-pointer place-items-center rounded-ctl text-[13px] text-fg-muted transition-colors duration-(--control) hover:bg-hover hover:text-fg";
   return (
-    <header className="mb-[18px] flex flex-col gap-3.5">
-      <div className="flex items-start justify-between gap-3">
-        <h1 className="min-w-0 font-serif text-[clamp(30px,3.4vw,42px)] leading-[1.04] font-semibold tracking-[-0.03em] text-balance">
-          {title}
-        </h1>
-        <button type="button" className="btn btn-primary btn-sm shrink-0" onClick={onNewEvent}>
-          <FA icon={faPlus} />
-          <span>New event</span>
-        </button>
-      </div>
+    <div className="mb-4">
+      <PageHeader
+        title={title}
+        action={
+          <button type="button" className="btn btn-primary btn-sm" onClick={onNewEvent}>
+            <FA icon={faPlus} />
+            <span>New event</span>
+          </button>
+        }
+      />
 
       <div className="flex flex-wrap items-center gap-2">
         <div className="flex items-center gap-0.5">
-          <button type="button" className={round} aria-label="Previous period" onClick={onPrev}>
+          <button type="button" className={step} aria-label="Previous period" onClick={onPrev}>
             <FA icon={faChevronLeft} />
           </button>
           <button
             type="button"
-            className="glass glass-hover inline-flex h-[38px] items-center rounded-pill px-4 text-[13.5px] transition-[background-color,box-shadow,transform] duration-300 active:scale-95"
+            className="h-9 cursor-pointer rounded-ctl border border-line px-3.5 text-[13.5px] font-medium transition-colors duration-(--control) hover:bg-hover"
             onClick={onToday}
           >
             Today
           </button>
-          <button type="button" className={round} aria-label="Next period" onClick={onNext}>
+          <button type="button" className={step} aria-label="Next period" onClick={onNext}>
             <FA icon={faChevronRight} />
           </button>
         </div>
 
-        {/* Same white-pill-on-glass look as the section switcher in the top bar. */}
-        <Tabs value={viewMode} onValueChange={(v) => onViewChange(v as CalendarViewMode)} className="ml-auto max-sm:ml-0">
-          <TabsList aria-label="Calendar view" className="glass inline-flex rounded-pill p-1">
+        <Tabs value={viewMode} onValueChange={(v) => onViewChange(v as CalendarViewMode)} className="ml-auto max-[560px]:order-last max-[560px]:ml-0 max-[560px]:w-full">
+          <TabsList aria-label="Calendar view" className="inline-flex gap-0.5 rounded-ctl bg-hover p-0.5 max-[560px]:flex">
             {CALENDAR_VIEWS.map((v) => (
               <TabsTrigger
                 key={v.id}
                 value={v.id}
-                className="h-[34px] rounded-pill px-3.5 text-[13.5px] text-fg-muted transition-[background-color,color,box-shadow] duration-200 hover:text-fg data-[state=active]:bg-surface data-[state=active]:text-fg data-[state=active]:shadow-e1"
+                className="h-8 cursor-pointer rounded-tab px-3 max-[560px]:flex-1 text-[13px] font-medium text-fg-muted transition-colors duration-(--control) hover:text-fg data-[state=active]:bg-raised data-[state=active]:text-fg data-[state=active]:shadow-e1"
               >
                 {v.label}
               </TabsTrigger>
@@ -74,17 +73,14 @@ export default function CalendarHeader({
 
         <button
           type="button"
-          aria-pressed={showTasks}
           onClick={onToggleTasks}
-          title="Show tasks that have a due date"
-          className={`inline-flex h-[38px] items-center gap-2 rounded-pill px-3.5 text-[13.5px] transition-[background-color,box-shadow] duration-300 ${
-            showTasks ? "bg-fill-dark text-on-dark" : "glass glass-hover text-fg-muted"
-          }`}
+          title="To-dos that have a due date"
+          className="inline-flex h-9 cursor-pointer max-[560px]:ml-auto items-center gap-2 rounded-ctl border border-line px-3 text-[13px] font-medium text-fg-muted transition-colors duration-(--control) hover:bg-hover"
         >
           <FA icon={faListCheck} className="text-[12px]" />
-          Tasks
+          <span className="max-[700px]:sr-only">{showTasks ? "Hide to-dos" : "Show to-dos"}</span>
         </button>
       </div>
-    </header>
+    </div>
   );
 }

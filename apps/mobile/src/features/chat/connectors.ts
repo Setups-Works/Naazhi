@@ -29,6 +29,11 @@ const GOOGLE_APPS: Record<string, Connector> = {
   googledrive: { id: "google-googledrive", label: "Google Drive", logo: "google-drive" },
 };
 
+const zohoApp = (s: string): Connector => ({ id: `zoho-${s}`, label: ZOHO_NAMES[s]!, logo: `zoho-${s}` as LogoName });
+/** Everything that can be connected, whether it is or not: the list in chat. */
+export const GOOGLE_TOOLS = Object.values(GOOGLE_APPS);
+export const ZOHO_TOOLS = Object.keys(ZOHO_NAMES).map(zohoApp);
+
 /** Every name chat can show in bold in a sent message (the Zoho services and the Google apps). */
 export const ALL_MENTION_LABELS: string[] = [...Object.values(ZOHO_NAMES), ...Object.values(GOOGLE_APPS).map((c) => c.label)];
 
@@ -41,7 +46,7 @@ export function useConnectors(): Connector[] {
     queryFn: async () => (await api.get<{ data: { connected: boolean; services: string[] } }>("/api/v1/integrations/zoho")).data,
   });
   const googles = (google.data?.apps ?? []).filter((a) => a.state === "connected" && a.app in GOOGLE_APPS).map((a) => GOOGLE_APPS[a.app]!);
-  const zohos = q.data?.connected ? q.data.services.filter((s) => s in ZOHO_NAMES).map((s) => ({ id: `zoho-${s}`, label: ZOHO_NAMES[s]!, logo: `zoho-${s}` as LogoName })) : [];
+  const zohos = q.data?.connected ? q.data.services.filter((s) => s in ZOHO_NAMES).map(zohoApp) : [];
   return [...googles, ...zohos];
 }
 

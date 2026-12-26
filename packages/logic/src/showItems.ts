@@ -43,6 +43,21 @@ export function tasksMatching<T extends ShowTask & { description?: string | null
   return { items: matched.slice(0, limit), total: matched.length };
 }
 
+/**
+ * What to offer when nothing holds every word: the items that share the most words with the request, so "dentist appointment" still
+ * finds "Call the dentist". Short words are ignored. The person always confirms which one they mean.
+ */
+export function closestMatches<T>(items: T[], query: string, textOf: (item: T) => string, limit: number = SHOW_LIMITS.items): T[] {
+  const words = [...new Set(query.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 2))].map((w) => (w.length > 4 ? w.replace(/(ies|es|s)$/, "") : w));
+  if (!words.length) return [];
+  return items
+    .map((item) => ({ item, hits: words.filter((w) => textOf(item).toLowerCase().includes(w)).length }))
+    .filter((x) => x.hits > 0)
+    .sort((a, b) => b.hits - a.hits)
+    .slice(0, limit)
+    .map((x) => x.item);
+}
+
 export type ShowNote = { id: string; title: string; body: string; updated_at: string };
 
 /** Notes whose title or text contains every word of the query (any case); no query means the latest notes. Newest first. */

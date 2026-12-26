@@ -265,3 +265,111 @@ export function metricPrompt(metric: HealthMetric, range: HealthRange): string {
   const when = rangePhrase(range);
   return `Look at ${HEALTH_METRICS[metric].topic} ${when}. What stands out, and what could I do to improve it?`;
 }
+
+/* ---------- one day at a glance: the Health page on every device, and the Health card on Home ---------- */
+
+export type HealthRing = { metric: "steps" | "sleep"; label: string; tone: Tone; value: string | null; goal: string; fraction: number };
+export type HealthStripDay = { day: string; steps: number; sleep: number; recorded: boolean };
+export type HealthCard = {
+  metric: HealthMetric;
+  label: string;
+  tone: Tone;
+  value: string | null;
+  /** How the day compares with the week before it, or the goal while there is too little to compare. */
+  note: string;
+  /** The strip's seven days, each 0–1 of the highest; null where nothing was recorded. */
+  points: { day: string; share: number | null }[];
+};
+export type HealthOverview = { rings: HealthRing[]; strip: HealthStripDay[]; cards: HealthCard[]; insight: string };
+
+export const hasReading = (d: HealthDay) => [d.steps, d.distance_m, d.active_kcal, d.resting_hr, d.hr_min, d.hr_max, d.sleep_minutes].some(present);
+
+/** Fewer recorded days than this are not a "usual". */
+const USUAL_MIN_DAYS = 3;
+/** Differences smaller than this share of the usual value are not worth calling more or less. */
+const SAME = 0.03;
+
+function usualOf(byDay: Map<string, HealthDay>, metric: HealthMetric, iso: string): number | null {
+  const got = Array.from({ length: HEALTH_WEEK }, (_, i) => byDay.get(addDays(iso, -(i + 1))))
+    .map((d) => (d ? HEALTH_METRICS[metric].pick(d) : null))
+    .filter(present);
+  return got.length >= USUAL_MIN_DAYS ? avg(got) : null;
+}
+
+function compare(metric: HealthMetric, value: number | null, usual: number | null, running: boolean): string {
+  const def = HEALTH_METRICS[metric];
+  if (value === null) return "Not recorded";
+  if (usual === null) return def.goal ? `Goal ${def.format(def.goal)}` : "Compares after a few days";
+  // Today's steps are still being counted, so "less than usual" would be wrong every morning.
+  if (running && def.kind === "total") return `Usually ${def.format(usual)} a day`;
+  const diff = Math.abs(value - usual);
+  if (diff <= usual * SAME) return "About your usual";
+  return `${def.format(diff)} ${value > usual ? "more" : "less"} than usual`;
+}
+
+/** Everything the Health page shows for one day. The strip ends today while the day is in the last week, so picking a day in it does not move it. */
+export function healthOverview(days: HealthDay[], iso: string, today: string): HealthOverview {
+  const byDay = new Map(days.map((d) => [d.day, d]));
+  const row = byDay.get(iso);
+  const end = iso > addDays(today, -HEALTH_WEEK) ? today : iso;
+  const week = Array.from({ length: HEALTH_WEEK }, (_, i) => addDays(end, i - HEALTH_WEEK + 1));
+
+  const rings = (["steps", "sleep"] as const).map((metric): HealthRing => {
+    const def = HEALTH_METRICS[metric];
+    const v = row ? def.pick(row) : null;
+    return { metric, label: def.label, tone: def.tone, value: v === null ? null : def.format(v), goal: def.format(def.goal!), fraction: healthRatio(v ?? 0, def.goal!) };
+  });
+
+  const strip = week.map((day): HealthStripDay => {
+    const d = byDay.get(day);
+    return { day, steps: healthRatio(d?.steps ?? 0, HEALTH_GOALS.steps), sleep: healthRatio(d?.sleep_minutes ?? 0, HEALTH_GOALS.sleepMinutes), recorded: !!d && hasReading(d) };
+  });
+
+  const cards = HEALTH_METRIC_KEYS.map((metric): HealthCard => {
+    const def = HEALTH_METRICS[metric];
+    const at = (day: string) => {
+      const d = byDay.get(day);
+      return d ? def.pick(d) : null;
+    };
+    const values = week.map(at);
+    const peak = Math.max(...values.map((v) => v ?? 0), 1);
+    return {
+      metric,
+      label: def.label,
+      tone: def.tone,
+      value: row ? metricRowText(metric, row) : null,
+      note: compare(metric, at(iso), usualOf(byDay, metric, iso), iso === today),
+      points: week.map((day, i) => ({ day, share: values[i] === null || values[i] === undefined ? null : healthRatio(values[i], peak) })),
+    };
+  });
+
+  return { rings, strip, cards, insight: dayInsight(row, byDay, iso, today, week) };
+}
+
+/** One or two plain facts about the day. Never advice: that is what asking the assistant is for. */
+function dayInsight(row: HealthDay | undefined, byDay: Map<string, HealthDay>, iso: string, today: string, week: string[]): string {
+  const isToday = iso === today;
+  if (!row || !hasReading(row)) return isToday ? "Nothing recorded yet today." : "Nothing was recorded on this day.";
+  const said: string[] = [];
+  if (row.steps !== null) {
+    const left = HEALTH_GOALS.steps - row.steps;
+    said.push(left <= 0 ? "Steps goal reached." : isToday ? `${fmtNumber(left)} steps to go today.` : `${fmtNumber(left)} steps short of the goal.`);
+  }
+  if (row.sleep_minutes !== null) {
+    const usual = usualOf(byDay, "sleep", iso);
+    const diff = usual === null ? 0 : row.sleep_minutes - usual;
+    if (usual !== null && Math.abs(diff) > usual * SAME) said.push(`You slept ${fmtDuration(Math.abs(diff))} ${diff > 0 ? "more" : "less"} than usual.`);
+    else if (row.sleep_minutes >= HEALTH_GOALS.sleepMinutes) said.push("Sleep goal reached.");
+  }
+  const met = week.filter((d) => (byDay.get(d)?.steps ?? 0) >= HEALTH_GOALS.steps).length;
+  if (said.length < 2 && met > 0) said.push(`Steps goal reached on ${met} of these 7 days.`);
+  return said.join(" ") || "Recorded, with no steps or sleep.";
+}
+
+/** What Home shows: today's figures or, until the phone has synced today, the newest earlier day, named so it is never read as today. */
+export function homeHealth(days: HealthDay[], today: string): { day: HealthDay; when: string } | null {
+  const newest = days
+    .filter((d) => d.day <= today && (d.steps !== null || d.sleep_minutes !== null))
+    .reduce<HealthDay | null>((best, d) => (!best || d.day > best.day ? d : best), null);
+  return newest && { day: newest, when: newest.day === today ? "today" : newest.day === addDays(today, -1) ? "yesterday" : dayLabel(newest.day, today) };
+}

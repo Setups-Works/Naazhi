@@ -5,10 +5,13 @@ const transport = createApiClient({ baseUrl: "", credentials: "same-origin" });
 
 /** Runs a query spec through the app's own API; the server applies the signed-in user's permissions. */
 async function run(spec: Spec): Promise<Result<unknown>> {
+  const body = JSON.stringify(spec);
   const response = await transport.request<Result<unknown>>("/api/v1/db", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify(spec),
+    body,
+    // A last save made while the page is going away must outlive it. Browsers refuse such requests above 64 KB, so only small ones ask.
+    keepalive: typeof document !== "undefined" && document.visibilityState === "hidden" && body.length < 15_000,
   });
   if (!response.ok) {
     if (response.status === 401) return { data: null, count: null, error: { message: "Please sign in again.", code: "401" } };

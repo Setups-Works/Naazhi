@@ -4,7 +4,8 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
 
-import { useTaskActions, useTaskLists, useTasks } from "./queries";
+import { useAllTasks, useTaskActions, useTaskLists } from "./queries";
+import { SubTasks } from "./SubTasks";
 import { useToggleTask } from "./useToggleTask";
 import { AppText } from "@/components/ui/AppText";
 import { Banner } from "@/components/ui/Banner";
@@ -25,7 +26,7 @@ import { isoDate } from "@untitled/logic";
 /** Create or edit one task: title, notes, due date, priority, list and repeat (the web's task dialog). */
 export function TaskEditorScreen() {
   const { id, due, list } = useLocalSearchParams<{ id: string; due?: string; list?: string }>();
-  const tasksQ = useTasks();
+  const tasksQ = useAllTasks();
   const listsQ = useTaskLists();
   if (id === "new")
     return <Form task={null} initial={emptyDraft({ due_date: due ?? null, list_id: list ?? null })} lists={listsQ.data ?? []} />;
@@ -63,6 +64,7 @@ function TaskScreen({ task, lists }: { task: Task; lists: TaskList[] }) {
           title: task.title,
           description: task.description,
           due_date: task.due_date,
+          start_date: task.start_date ?? null,
           priority: task.priority,
           list_id: task.list_id,
           recurrence: task.recurrence,
@@ -93,8 +95,9 @@ function TaskScreen({ task, lists }: { task: Task; lists: TaskList[] }) {
         </AppText>
       ) : null}
       <Card style={{ gap: 12 }}>
+        {task.start_date ? <Detail label="Starts" value={dayLabel(task.start_date, today)} /> : null}
         <Detail
-          label="Due"
+          label={task.start_date ? "Ends" : "Due"}
           value={task.due_date ? dayLabel(task.due_date, today) : "No date"}
           danger={!task.done && !!task.due_date && task.due_date < today}
         />
@@ -104,6 +107,7 @@ function TaskScreen({ task, lists }: { task: Task; lists: TaskList[] }) {
         <Detail label="Repeat" value={recurrenceLabel(task.recurrence)} />
       </Card>
       {task.description ? <Markdown text={task.description} /> : null}
+      {!task.parent_id ? <SubTasks task={task} /> : null}
       {!task.cancelled && !task.archived ? (
         <Button
           title={task.done ? "Mark as not done" : "Mark as done"}
@@ -158,6 +162,9 @@ function Form({
     const values = { ...d, title: d.title.trim(), due_date: firstDue(d.due_date, d.recurrence, today) };
     // A reminder is "on the due date at this time", so it goes with the date.
     if (!values.due_date) values.remind_time = null;
+    // Several days need a last day after the first, and can't repeat or carry a reminder (the web's rule).
+    if (!values.due_date || values.recurrence || (values.start_date && values.start_date >= values.due_date)) values.start_date = null;
+    if (values.start_date) values.remind_time = null;
     if (task) patch.mutate({ id: task.id, changes: values }, done);
     else add.mutate(values, done);
   }
@@ -202,8 +209,15 @@ function Form({
         minHeight={100}
         maxLength={5000}
       />
-      <DateField label="Due date" value={d.due_date} onChange={(due_date) => set({ due_date, ...(due_date ? {} : { remind_time: null }) })} />
-      {d.due_date ? (
+      <DateField
+        label={d.start_date ? "Last day" : "Due date"}
+        value={d.due_date}
+        onChange={(due_date) => set({ due_date, ...(due_date ? {} : { remind_time: null, start_date: null }) })}
+      />
+      {d.due_date && !d.recurrence ? (
+        <DateField label="First day (for several days)" value={d.start_date ?? null} onChange={(start_date) => set({ start_date, ...(start_date ? { remind_time: null } : {}) })} />
+      ) : null}
+      {d.due_date && !d.start_date ? (
         <PickerField
           label="Remind me"
           value={d.remind_time ?? ""}
@@ -227,7 +241,7 @@ function Form({
         label="Repeat"
         value={d.recurrence ?? ""}
         options={repeat.map(([value, label]) => ({ value, label }))}
-        onChange={(v) => set({ recurrence: v || null })}
+        onChange={(v) => set({ recurrence: v || null, ...(v ? { start_date: null } : {}) })}
       />
 
       {error ? <Banner kind="error">{error}</Banner> : null}

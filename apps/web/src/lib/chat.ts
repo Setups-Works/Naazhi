@@ -28,9 +28,9 @@ export function ageShort(iso: string, now = Date.now()) {
 export const isUnread = (c: Chat) => new Date(c.updated_at).getTime() > new Date(c.last_read_at).getTime() + 1000;
 
 /** Date buckets for the sidebar: Today, Yesterday, Previous 7 days, Previous 30 days, then month by month. */
-export function groupByDate(chats: Chat[], now = new Date()): { label: string; items: Chat[] }[] {
+export function groupByDate<T extends { updated_at: string }>(chats: T[], now = new Date()): { label: string; items: T[] }[] {
   const start = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-  const out = new Map<string, Chat[]>();
+  const out = new Map<string, T[]>();
   for (const c of chats) {
     const t = new Date(c.updated_at).getTime();
     const label =

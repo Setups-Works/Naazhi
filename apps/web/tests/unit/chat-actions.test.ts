@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { itemPath, markCreated, parseChatAction, parseChatActions } from "../../src/lib/chat-actions";
+import { draftSummary, itemPath, markCreated, needsOwnButton, parseChatAction, parseChatActions, stripRefs, applyDraftEdit, isPreparing, mailtoLink, needsAddress, takeFollowUps } from "../../src/lib/chat-actions";
 
 const journal = { kind: "journal", body: "I met her.", entry_date: "2026-08-07" };
 const task = { kind: "task", title: "Buy a rose", description: "", due_date: "2026-08-07" };
@@ -17,7 +17,7 @@ describe("parseChatActions", () => {
   });
 
   it("returns plain text untouched, with no drafts", () => {
-    expect(parseChatActions("Just an answer.")).toEqual({ body: "Just an answer.", proposals: [], shows: [] });
+    expect(parseChatActions("Just an answer.")).toEqual({ body: "Just an answer.", proposals: [], shows: [], sources: [] });
   });
 
   it("drops invalid JSON and invalid drafts without showing the markup", () => {
@@ -34,15 +34,49 @@ describe("parseChatActions", () => {
     expect(parseChatActions(block({ kind: "email", to: "a@b.co" })).proposals).toHaveLength(0);
   });
 
-  it("keeps at most six drafts", () => {
-    const many = Array.from({ length: 9 }, (_, i) => block({ kind: "note", title: `n${i}`, body: "" })).join("\n");
-    expect(parseChatActions(many).proposals).toHaveLength(6);
+  it("keeps at most twelve drafts", () => {
+    const many = Array.from({ length: 15 }, (_, i) => block({ kind: "note", title: `n${i}`, body: "" })).join("\n");
+    expect(parseChatActions(many).proposals).toHaveLength(12);
   });
 
   it("hides a draft that was cut off mid-block", () => {
     const r = parseChatActions(`Done.\n${block(note)}\n<create-item>{"kind":"task","ti`);
     expect(r.body).toBe("Done.");
     expect(r.proposals).toHaveLength(1);
+  });
+});
+
+describe("untidy model output", () => {
+  it("hides a link marker closed with one bracket, and a divider left above the drafts", () => {
+    expect(stripRefs("Call [[the bank|t1]] about [[an idea|n2].")).toBe("Call the bank about an idea.");
+    expect(parseChatActions(`Sounds like a good day.\n\n---\n${block(note)}`).body).toBe("Sounds like a good day.");
+  });
+});
+
+describe("list drafts", () => {
+  const list = {
+    kind: "tasks",
+    title: "Birthdays",
+    items: [
+      { title: "Priya’s birthday", due_date: "2026-03-14", recurrence: "yearly" },
+      { title: "Arun’s birthday", due_date: "2026-02-30", recurrence: "every year" },
+    ],
+  };
+
+  it("holds many to-dos, and keeps one whose date or repeat makes no sense", () => {
+    const [p] = parseChatActions(`Here you go.\n${block(list)}`).proposals;
+    expect(p.action).toMatchObject({ kind: "tasks", items: [{ due_date: "2026-03-14", recurrence: "yearly" }, { title: "Arun’s birthday", due_date: null, recurrence: null }] });
+  });
+
+  it("counts what will be created, leaving out unticked to-dos", () => {
+    const r = parseChatActions([block(journal), block(note), block(task), block(list)].join("\n"));
+    expect(draftSummary(r.proposals)).toBe("1 journal entry · 1 note · 3 to-dos");
+    expect(draftSummary(r.proposals, { 3: [0] })).toBe("1 journal entry · 1 note · 2 to-dos");
+  });
+
+  it("never lets “Create all” change, delete or send anything", () => {
+    expect((["edit_item", "delete_item", "gmail_send", "gcal_event", "zoho_mail"] as const).every(needsOwnButton)).toBe(true);
+    expect((["journal", "note", "task", "tasks", "feed"] as const).some(needsOwnButton)).toBe(false);
   });
 });
 
@@ -157,5 +191,59 @@ describe("change and delete drafts", () => {
     const done = markCreated(text, 0, { kind: "edit_item", id: "abc", path: "/dashboard/todo?task=abc" }, p.action);
     const again = parseChatActions(done).proposals[0]!;
     expect(again.created?.id).toBe("abc");
+  });
+});
+
+describe("what comes with a reply but isn't part of it", () => {
+  it("takes out the suggestions and the chat name, in any order", () => {
+    expect(takeFollowUps('Hi.\n<follow-ups>["One","Two","One","x"]</follow-ups>\n<chat-title>“Trip to Goa.”</chat-title>')).toEqual({ text: "Hi.", followUps: ["One", "Two"], title: "Trip to Goa" });
+    expect(takeFollowUps("Hi.<chat-title>A</chat-title><follow-ups>[]</follow-ups>")).toEqual({ text: "Hi.", followUps: [], title: "A" });
+  });
+  it("hides them while they are still arriving, and leaves ordinary text alone", () => {
+    for (const partial of ["Hi.\n<fol", "Hi.<follow-ups>[\"On", "Hi.<chat-", "Hi.<chat-title>Tri"]) expect(takeFollowUps(partial).text).toBe("Hi.");
+    expect(takeFollowUps("a < b and <b>bold</b>").text).toBe("a < b and <b>bold</b>");
+    expect(takeFollowUps("Hi.<follow-ups>not json</follow-ups>")).toMatchObject({ text: "Hi.", followUps: [] });
+  });
+  it("knows when a card is on its way", () => {
+    expect(isPreparing("Hello")).toBeNull();
+    expect(isPreparing('Ok <create-item>{"kind"')).toBe("draft");
+    expect(isPreparing('Ok <show-item>{"kind"')).toBe("show");
+    expect(isPreparing('Ok <show-item>{"kind":"notes"}</show-item>')).toBeNull();
+  });
+});
+
+describe("changing a draft on its card", () => {
+  const mail = { kind: "gmail_send" as const, to: "", subject: "Hi", body: "Line" };
+  it("only takes fields the card shows, and checks the result", () => {
+    expect(applyDraftEdit(mail, { to: " ada@example.com ", kind: "note" })).toEqual({ ...mail, to: "ada@example.com" });
+    expect(applyDraftEdit(mail, { to: "ada@" })).toBeNull();
+    expect(needsAddress(mail)).toBe(true);
+  });
+  it("keeps a journal entry's links unless its text was changed", () => {
+    const j = { kind: "journal" as const, body: "I must [[call Sam|t1]].", entry_date: "2026-12-25" };
+    expect(applyDraftEdit(j, { entry_date: "2026-12-24", body: "I must call Sam." })).toEqual({ ...j, entry_date: "2026-12-24" });
+  });
+  it("drops an end time when the start is taken away", () => {
+    const e = { kind: "gcal_event" as const, title: "Call", date: "2026-12-26", start_time: "10:00", end_time: "11:00" };
+    expect(applyDraftEdit(e, { start_time: "" })).toMatchObject({ start_time: null, end_time: null });
+  });
+  it("opens a mail app with the text intact", () => {
+    expect(mailtoLink({ to: "ada@example.com", subject: "A & B?", body: "One\nTwo" })).toBe("mailto:ada@example.com?subject=A%20%26%20B%3F&body=One%0D%0ATwo");
+  });
+});
+
+describe("changes to many items", () => {
+  it("needs words or a group, and a group only fits to-dos", () => {
+    const n = (o: object) => parseChatActions(`x<create-item>${JSON.stringify(o)}</create-item>`).proposals.length;
+    expect(n({ kind: "delete_item", target: "task", scope: "done", all: true })).toBe(1);
+    expect(n({ kind: "delete_item", target: "task", all: true })).toBe(0);
+    expect(n({ kind: "delete_item", target: "note", scope: "done", match: "x" })).toBe(0);
+  });
+});
+
+describe("suggestions the model wrote slightly wrong", () => {
+  it("still reads a list without its closing bracket", () => {
+    expect(takeFollowUps('Done.\n<follow-ups>["Remind me","Say \\"hi\\" to Chen"</follow-ups>')).toMatchObject({ text: "Done.", followUps: ["Remind me", 'Say "hi" to Chen'] });
+    expect(takeFollowUps("Done.\n<follow-ups>nothing</follow-ups>").followUps).toEqual([]);
   });
 });

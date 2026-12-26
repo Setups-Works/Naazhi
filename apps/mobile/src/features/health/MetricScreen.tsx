@@ -24,7 +24,7 @@ import { Card } from "@/components/ui/Card";
 import { DetailBar } from "@/components/ui/DetailBar";
 import { Screen } from "@/components/ui/Screen";
 import { EmptyState, ErrorState, LoadingState } from "@/components/ui/States";
-import { Palette, Radius, Space, themedStyles, Neutral } from "@/constants/theme";
+import { Palette, Radius, Space, themedStyles, Neutral, Tints } from "@/constants/theme";
 import { errorMessage } from "@/lib/api";
 import { isoDate } from "@/lib/dates";
 
@@ -48,7 +48,7 @@ function NotFound() {
 
 function Detail({ metric, initialRange }: { metric: HealthMetric; initialRange: HealthRange }) {
   const def = HEALTH_METRICS[metric];
-  const tone = Neutral;
+  const tone = { ...Neutral, bar: Tints[def.tone].fg };
   const [range, setRange] = useState<HealthRange>(initialRange);
   const daysQ = useHealthDays();
   const today = isoDate();
@@ -105,6 +105,7 @@ function Detail({ metric, initialRange }: { metric: HealthMetric; initialRange: 
             </AppText>
             {series.points.length > 1 ? (
               <View style={styles.bars} accessibilityLabel={`${def.label} per day`}>
+                {def.goal ? <View style={[styles.goalLine, { bottom: `${healthRatio(def.goal, peak) * 100}%` }]} /> : null}
                 {series.points.map((p) => (
                   <View key={p.day} style={styles.barCell}>
                     <View
@@ -112,7 +113,7 @@ function Detail({ metric, initialRange }: { metric: HealthMetric; initialRange: 
                         styles.bar,
                         {
                           height: `${Math.max(healthRatio(p.value ?? 0, peak) * 100, 3)}%`,
-                          backgroundColor: p.value === null ? tone.line : tone.fg,
+                          backgroundColor: p.value === null ? tone.line : tone.bar,
                         },
                       ]}
                     />
@@ -126,7 +127,7 @@ function Detail({ metric, initialRange }: { metric: HealthMetric; initialRange: 
                 accessibilityRole="progressbar"
                 accessibilityLabel={`${Math.round(healthRatio(series.headline ?? 0, def.goal) * 100)} percent of the goal`}
               >
-                <View style={[styles.goalFill, { backgroundColor: tone.fg, width: `${Math.round(healthRatio(series.headline ?? 0, def.goal) * 100)}%` }]} />
+                <View style={[styles.goalFill, { backgroundColor: tone.bar, width: `${Math.round(healthRatio(series.headline ?? 0, def.goal) * 100)}%` }]} />
               </View>
             ) : null}
             {def.goal ? (
@@ -193,6 +194,7 @@ const styles = themedStyles(() => ({
   head: { gap: Space.xs, marginTop: Space.md, marginBottom: Space.lg },
   stack: { gap: Space.md },
   bars: { flexDirection: "row", alignItems: "flex-end", gap: 3, height: 120, marginVertical: Space.lg },
+  goalLine: { position: "absolute", left: 0, right: 0, borderTopWidth: 1, borderStyle: "dashed", borderColor: Palette.fgFaint },
   barCell: { flex: 1, height: "100%", justifyContent: "flex-end" },
   bar: { width: "100%", borderRadius: Radius.pill, minHeight: 4 },
   goalTrack: { height: 14, borderRadius: Radius.pill, overflow: "hidden", marginVertical: Space.lg },

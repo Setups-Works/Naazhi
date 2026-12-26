@@ -77,6 +77,7 @@ export function ChatScreen() {
         seed={seed}
         onSeeded={() => setConsumed(handoff)}
         onCreated={setActiveId}
+        onOpen={open}
       />
 
       {sharing && activeId ? (

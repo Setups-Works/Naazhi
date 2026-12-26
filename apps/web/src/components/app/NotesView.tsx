@@ -173,6 +173,7 @@ export default function NotesView() {
       setErr("Couldn’t save that change.");
       load();
     }
+    return !error;
   }
 
   async function upload(noteId: string, file: Blob, name: string, type: string): Promise<Attachment | null> {
@@ -190,14 +191,15 @@ export default function NotesView() {
   }
   async function attach(noteId: string, file: File) {
     const a = await upload(noteId, file, file.name, file.type);
-    const n = notes.find((x) => x.id === noteId);
-    if (a && n) patch(noteId, { attachments: [...n.attachments, a] });
+    // Read the list as it is now, not as it was when the upload began: another file may have been added in the meantime.
+    const n = qc.getQueryData<Note[]>(qk.notes.all)?.find((x) => x.id === noteId);
+    if (a && n) await patch(noteId, { attachments: [...n.attachments, a] });
   }
   async function removeAttachment(noteId: string, a: Attachment) {
     const n = notes.find((x) => x.id === noteId);
     if (!n) return;
-    await sb.storage.from("note-files").remove([a.path]);
-    patch(noteId, { attachments: n.attachments.filter((x) => x.path !== a.path) });
+    // The file goes only once the note no longer lists it, so a failed save never leaves a note pointing at nothing.
+    if (await patch(noteId, { attachments: n.attachments.filter((x) => x.path !== a.path) })) await sb.storage.from("note-files").remove([a.path]);
   }
 
   /* ---- Trash: notes are moved here instead of being deleted, and can be restored ---- */
@@ -240,17 +242,17 @@ export default function NotesView() {
     setUndo(null);
     await refreshAll();
   }
-  /** Deletes notes for good: their files first, then the rows. Used by "Delete forever", "Empty Trash" and the 30-day clean-up. */
+  /** Deletes notes for good: the rows first, then their files. Used by "Delete forever", "Empty Trash" and the 30-day clean-up. */
   const eraseForever = useCallback(
     async (list: Note[]) => {
       if (!list.length) return false;
       const files = list.flatMap((n) => n.attachments.map((a) => a.path));
-      if (files.length) await sb.storage.from("note-files").remove(files);
       const { error } = await sb.from("notes").delete().in(
         "id",
         list.map((n) => n.id),
       );
       if (error) return false;
+      if (files.length) await sb.storage.from("note-files").remove(files);
       qc.invalidateQueries({ queryKey: qk.notes.all });
       return true;
     },

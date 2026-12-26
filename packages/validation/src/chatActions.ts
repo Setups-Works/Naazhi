@@ -1,5 +1,11 @@
+import { splitSources, type WebSource } from "./webSources";
 import { z } from "zod";
 import { composioShowSchema, COMPOSIO_DRAFT_KINDS, describeComposioDraft, gcalEventSchema, gmailSendSchema } from "./composioActions";
+
+import { youDoDraftSchema } from "./youdo";
+import { widgetDraftSchema } from "./customWidgets";
+import { youDoWhen } from "@untitled/logic/youdo";
+import { widgetSays } from "@untitled/logic/customWidgets";
 
 // The Gmail and Google Calendar blocks (Google sign-in) live in their own file; they are part of the schemas below.
 export * from "./composioActions";
@@ -11,15 +17,46 @@ export const ZOHO_SERVICE_IDS = ["mail", "calendar", "cliq", "workdrive", "proje
 const clock = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const recurrenceRule = z.string().regex(/^(daily|weekdays|weekly|biweekly|monthly|yearly|nth:([1-4]|last):(sun|mon|tue|wed|thu|fri|sat))$/);
+/** A date that exists in the calendar ("2026-02-30" does not, and one such row would make the database refuse a whole list). */
+const isRealDay = (s: string) => {
+  const d = new Date(`${s}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
+};
+/** Most to-dos one list draft may hold. */
+export const MAX_LIST_ITEMS = 100;
 /** What a change draft can point at. A to-do or note is found by words (`match`); a journal entry by its day (`match` is a date). */
 export const CHANGE_TARGETS = ["task", "note", "journal"] as const;
 const target = z.enum(CHANGE_TARGETS);
+/** A whole group of to-dos a change can be about, instead of (or together with) words from the title. */
+export const TASK_GROUPS = ["today", "overdue", "upcoming", "open", "done"] as const;
+/** Most items one change or delete draft may touch. */
+export const MAX_CHANGES = 100;
+const which = {
+  match: z.string().trim().max(100).default(""),
+  /** Every item that matches, not just one: the card lists them ticked and the person unticks what should stay. */
+  all: z.boolean().optional(),
+  scope: z.enum(TASK_GROUPS).optional(),
+};
 /** A short label a journal draft uses to point at a to-do or note draft from the same reply (see `[[text|ref]]` below). */
 const ref = z
   .string()
   .regex(/^[a-z0-9]{1,12}$/i)
   .transform((r) => r.toLowerCase()) // models write "A1" as often as "a1"; markers and refs are compared in lower case
   .optional();
+
+/**
+ * One to-do of a list draft. A detail the model got wrong (a date that doesn't exist, an unknown repeat) is left out rather than losing
+ * the to-do, and the card shows it without a date so the person notices.
+ */
+const listItem = z.object({
+  title: z.string().trim().min(1).max(300),
+  description: z.string().max(5000).optional().catch(undefined),
+  due_date: date.refine(isRealDay).nullish().catch(null),
+  remind_time: clock.nullish().catch(null),
+  recurrence: recurrenceRule.nullish().catch(null),
+  ref: ref.catch(undefined),
+});
+export type ListDraftItem = z.infer<typeof listItem>;
 
 export const chatActionSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("note"), title: z.string().trim().min(1).max(200), body: z.string().max(10_000), ref }),
@@ -38,6 +75,8 @@ export const chatActionSchema = z.discriminatedUnion("kind", [
       .nullish(),
     ref,
   }),
+  /** Many to-dos at once (birthdays, bills, deadlines): one card, where the person unticks what they don't want, and one button. */
+  z.object({ kind: z.literal("tasks"), title: z.string().trim().min(1).max(200), items: z.array(listItem).min(1).max(MAX_LIST_ITEMS) }),
   /** Follow a website's feed in the Reader: only created after the person presses Create (the server then checks the address). */
   z.object({ kind: z.literal("feed"), title: z.string().trim().min(1).max(200), url: z.string().trim().min(3).max(2048) }),
   /**
@@ -62,7 +101,7 @@ export const chatActionSchema = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("edit_item"),
     target,
-    match: z.string().trim().min(1).max(100),
+    ...which,
     title: z.string().trim().min(1).max(300).optional(),
     text: z.string().max(10_000).optional(),
     append: z.boolean().optional(),
@@ -71,7 +110,13 @@ export const chatActionSchema = z.discriminatedUnion("kind", [
     recurrence: recurrenceRule.nullish(),
     done: z.boolean().optional(),
   }),
-  z.object({ kind: z.literal("delete_item"), target, match: z.string().trim().min(1).max(100) }),
+  z.object({ kind: z.literal("delete_item"), target, ...which }),
+  /** An email for someone without a connected mailbox: they copy it or open it in their own mail app. Nothing is sent by Naazhi. */
+  z.object({ kind: z.literal("email_draft"), to: z.union([z.literal(""), z.string().trim().email().max(320)]).default(""), subject: z.string().trim().min(1).max(300), body: z.string().max(10_000) }),
+  /** Something Naazhi will do on its own from now on (an automation). Set up only after the person presses the button. */
+  youDoDraftSchema,
+  /** A widget for the home screen and Workspace. It only says what to show; the items are read when it is drawn. */
+  widgetDraftSchema,
 ]);
 
 export type ChatAction = z.infer<typeof chatActionSchema>;
@@ -91,9 +136,75 @@ export const showItemSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("zoho"), service: z.enum(ZOHO_SERVICE_IDS), view: z.string().trim().max(20).optional(), query: z.string().trim().max(100).optional() }),
   z.object({ kind: z.literal("rss"), view: z.enum(["latest", "starred", "unread"]).optional(), site: z.string().trim().max(100).optional(), query: z.string().trim().max(100).optional() }),
   composioShowSchema,
+  /** The person's YouDos (automations): which are on, when each comes next, and how much of the month is used. */
+  z.object({ kind: z.literal("youdo") }),
+  /** The person's own widgets, with what they show right now. */
+  z.object({ kind: z.literal("widgets") }),
 ]);
 
 export type ShowItem = z.infer<typeof showItemSchema>;
+
+/* ---------- what comes with a reply but isn't part of it: suggested next messages and a name for a new chat ---------- */
+
+export const MAX_FOLLOW_UPS = 3;
+const TAIL_TAGS = ["<follow-ups>", "<chat-title>"] as const;
+
+/** Cuts one `<tag>…</tag>` out of a reply. One that has only partly arrived is cut off too. */
+function takeTag(reply: string, tag: string): { text: string; inner: string | null } {
+  const at = reply.indexOf(tag);
+  if (at < 0) return { text: reply, inner: null };
+  const close = tag.replace("<", "</");
+  const end = reply.indexOf(close, at);
+  if (end < 0) return { text: reply.slice(0, at).trimEnd(), inner: null };
+  return { text: `${reply.slice(0, at).trimEnd()}${reply.slice(end + close.length)}`.trimEnd(), inner: reply.slice(at + tag.length, end) };
+}
+
+/** The texts of a JSON list, also when the model forgot its closing bracket or a comma. */
+function quoted(list: string): string[] {
+  return (list.match(/"(?:[^"\\]|\\.)*"/g) ?? []).flatMap((x) => {
+    try {
+      return [JSON.parse(x) as string];
+    } catch {
+      return [];
+    }
+  });
+}
+
+/**
+ * Takes the suggested next messages (`<follow-ups>["…","…"]</follow-ups>`) and the name for a new chat (`<chat-title>…</chat-title>`) out
+ * of a reply. They are never saved with it. Works on a reply that is still streaming: a block (or a tag) that has only partly arrived is
+ * hidden too.
+ */
+export function takeFollowUps(reply: string): { text: string; followUps: string[]; title: string | null } {
+  const named = takeTag(reply, "<chat-title>");
+  const next = takeTag(named.text, "<follow-ups>");
+  let text = next.text;
+  const open = text.lastIndexOf("<");
+  const rest = open >= 0 ? text.slice(open) : "";
+  if (rest.length > 1 && TAIL_TAGS.some((t) => rest.length < t.length && t.startsWith(rest))) text = text.slice(0, open).trimEnd();
+  const title = named.inner?.replace(/\s+/g, " ").replace(/^["“'#\s]+|["”'.\s]+$/g, "").slice(0, 80) || null;
+  const said = quoted(next.inner ?? "").map((x) => x.replace(/\s+/g, " ").trim());
+  const followUps = [...new Set(said)].filter((x) => x.length > 1 && x.length <= 100).slice(0, MAX_FOLLOW_UPS);
+  return { text, followUps, title };
+}
+
+/** Is the model writing a card right now? Its block is hidden while it arrives, so the chat says so instead of standing still. */
+export const isPreparing = (reply: string): "draft" | "show" | null => {
+  const draft = reply.lastIndexOf("<create-item>");
+  const show = reply.lastIndexOf("<show-item>");
+  if (draft >= 0 && !reply.includes("</create-item>", draft)) return "draft";
+  if (show >= 0 && !reply.includes("</show-item>", show)) return "show";
+  return draft >= 0 ? "draft" : null;
+};
+
+/**
+ * What today's apps can draw, sent with every request. 2: changes to many items at once, and emails without a connected mailbox.
+ * 3: web search (its steps and sources), and YouDo and widget drafts and lists.
+ */
+export const CHAT_CARDS = 3;
+
+/** An answer whose drafts were already saved can't be written again: the saved items would be left without their card. */
+export const canRedo = (reply: string) => !reply.includes("<created-item>");
 
 /** Most cards one reply may ask for. */
 export const MAX_SHOWS = 3;
@@ -102,6 +213,9 @@ const SHOW = /<show-item>\s*([\s\S]*?)\s*<\/show-item>/g;
 /** Is this change draft usable? An edit must change something, and a journal entry is found by a date. */
 export function changeDraftOk(a: ChatAction): boolean {
   if (a.kind !== "edit_item" && a.kind !== "delete_item") return true;
+  // Something has to say which one: words, or for to-dos a group.
+  if (!a.match && !(a.target === "task" && a.scope)) return false;
+  if (a.scope && a.target !== "task") return false;
   if (a.target === "journal" && !/^\d{4}-\d{2}-\d{2}$/.test(a.match)) return false;
   if (a.kind === "delete_item") return true;
   const t = a.target;
@@ -114,12 +228,45 @@ export function changeDraftOk(a: ChatAction): boolean {
 }
 
 /** What a draft turned into once the user confirmed it. */
-export type CreatedItem = { kind: ChatAction["kind"]; path: string; id?: string };
+export type CreatedItem = {
+  kind: ChatAction["kind"];
+  path: string;
+  id?: string;
+  /** For a list draft whose to-dos a journal entry points at: their ids, in the order of the draft's items. */
+  ids?: string[];
+  /** How many items a change or delete touched, when it was more than one. */
+  count?: number;
+};
+
+/**
+ * Drafts that need their own button press, so "Create all" leaves them alone: a change or deletion (the person picks the item first), and
+ * anything that leaves the app (an email, a chat message, a calendar event or a record in a connected service).
+ */
+export const needsOwnButton = (kind: ChatAction["kind"]) =>
+  kind === "edit_item" || kind === "delete_item" || kind === "email_draft" || kind === "youdo" || kind === "widget" || kind.startsWith("zoho_") || (COMPOSIO_DRAFT_KINDS as readonly string[]).includes(kind);
+
+/** What a set of drafts holds, for the line above "Create all": "1 journal entry · 2 notes · 12 to-dos". `picked` holds the chosen items of list drafts. */
+export function draftSummary(proposals: { index: number; action: ChatAction }[], picked: Record<number, number[]> = {}): string {
+  let journal = 0;
+  let notes = 0;
+  let tasks = 0;
+  let feeds = 0;
+  for (const { index, action: a } of proposals) {
+    if (a.kind === "journal") journal++;
+    else if (a.kind === "note") notes++;
+    else if (a.kind === "task") tasks++;
+    else if (a.kind === "tasks") tasks += picked[index]?.length ?? a.items.length;
+    else if (a.kind === "feed") feeds++;
+  }
+  const part = (n: number, one: string, many: string) => (n ? `${n} ${n === 1 ? one : many}` : "");
+  return [part(journal, "journal entry", "journal entries"), part(notes, "note", "notes"), part(tasks, "to-do", "to-dos"), part(feeds, "feed", "feeds")].filter(Boolean).join(" · ");
+}
 
 /* ---------- links from a journal entry to the to-dos and notes made from the same message ---------- */
 
 // In a journal draft the assistant marks the words that belong to another draft as `[[words|ref]]`.
-const REF_MARK = /\[\[([^\]|\n]{1,200})\|([a-z0-9]{1,12})\]\]/gi;
+// A model sometimes closes it with one bracket; that must not show up as stray marks in someone's journal.
+const REF_MARK = /\[\[([^\]|\n]{1,200})\|([a-z0-9]{1,12})\]\]?/gi;
 
 /** The journal text with the markers removed (what a draft card shows before anything is saved). */
 export const stripRefs = (body: string) => body.replace(REF_MARK, "$1");
@@ -138,8 +285,12 @@ export function describeItem(a: ChatAction): string {
       : "";
     return `To-do · ${clean(a.title, 120)}${due}`;
   }
+  if (a.kind === "tasks") return `To-dos · ${clean(a.title, 80)}`;
   if (a.kind === "feed") return `Feed · ${clean(a.title, 80)}`;
-  if (a.kind === "edit_item" || a.kind === "delete_item") return `${a.kind === "edit_item" ? "Change" : "Delete"} ${a.target === "task" ? "to-do" : a.target === "note" ? "note" : "journal entry"} · ${clean(a.match, 80)}`;
+  if (a.kind === "edit_item" || a.kind === "delete_item") return `${a.kind === "edit_item" ? "Change" : "Delete"} ${a.target === "task" ? "to-do" : a.target === "note" ? "note" : "journal entry"} · ${clean(a.match || (a.scope ?? ""), 80)}`;
+  if (a.kind === "youdo") return `YouDo · ${clean(a.title, 80)} · ${clean(youDoWhen(a), 80)}`;
+  if (a.kind === "widget") return `Widget · ${clean(a.title, 40)} · ${clean(widgetSays(a), 120)}`;
+  if (a.kind === "email_draft") return `Email · ${clean(a.subject, 80)}`;
   if (a.kind === "zoho_crm") return `Zoho CRM · ${a.module.slice(0, -1)} · ${clean(a.fields.Last_Name ?? a.fields.Account_Name ?? "", 80)}`;
   if (a.kind === "zoho_mail") return `Zoho Mail · ${clean(a.subject, 80)}`;
   if (a.kind === "zoho_cliq") return `Zoho Cliq · #${clean(a.channel, 40)}`;
@@ -162,14 +313,17 @@ export function resolveRefs(body: string, items: Map<string, { path: string; tip
 /** One draft proposed by the assistant, in order, and whether it has been created yet. */
 export type ChatProposal = { index: number; action: ChatAction; created: CreatedItem | null };
 
-const MAX_PROPOSALS = 6;
+/** Enough for a whole day told in one message: the entry, a few notes and the to-dos (long lists are one draft). */
+export const MAX_PROPOSALS = 12;
 // A draft is `<create-item>{…}</create-item>`; after the user confirms it, the block becomes `<created-item>{kind,path,action}</created-item>`.
 const BLOCK = /<(create-item|created-item)>\s*([\s\S]*?)\s*<\/\1>/g;
 
 const createdSchema = z.object({
-  kind: z.enum(["note", "journal", "task", "feed", "zoho_crm", "zoho_mail", "zoho_cliq", "edit_item", "delete_item", ...COMPOSIO_DRAFT_KINDS]),
+  kind: z.enum(["note", "journal", "task", "tasks", "feed", "zoho_crm", "zoho_mail", "zoho_cliq", "edit_item", "delete_item", "email_draft", "youdo", "widget", ...COMPOSIO_DRAFT_KINDS]),
   path: z.string().max(500),
   id: z.string().max(60).optional(),
+  ids: z.array(z.string().max(60)).max(MAX_LIST_ITEMS).optional(),
+  count: z.number().int().min(1).max(MAX_CHANGES).optional(),
   action: chatActionSchema,
 });
 
@@ -280,18 +434,18 @@ function readBlock(tag: string, json: string): { action: ChatAction; created: Cr
       return r.success && changeDraftOk(r.data) ? { action: r.data, created: null } : null;
     }
     const r = createdSchema.safeParse(raw);
-    return r.success ? { action: r.data.action, created: { kind: r.data.kind, path: r.data.path, id: r.data.id } } : null;
+    return r.success ? { action: r.data.action, created: { kind: r.data.kind, path: r.data.path, id: r.data.id, ...(r.data.ids ? { ids: r.data.ids } : {}), ...(r.data.count ? { count: r.data.count } : {}) } } : null;
   } catch {
     return null; // invalid model output stays inert
   }
 }
 
 /**
- * Splits an assistant message into the text to show and the drafts it proposes (up to six, in order).
+ * Splits an assistant message into the text to show and the drafts it proposes (up to `MAX_PROPOSALS`, in order).
  * Invalid or surplus blocks are dropped, and the internal protocol is never shown as text. Only drafts the assistant itself
  * wrote are honoured here; a block inside the user's own messages is never parsed (see chat.ts), so pasted text can't create items.
  */
-export function parseChatActions(text: string): { body: string; proposals: ChatProposal[]; shows: ShowItem[] } {
+export function parseChatActions(text: string): { body: string; proposals: ChatProposal[]; shows: ShowItem[]; sources: WebSource[] } {
   const proposals: ChatProposal[] = [];
   const shows: ShowItem[] = [];
   let body = wrapBareJson(text)
@@ -312,7 +466,9 @@ export function parseChatActions(text: string): { body: string; proposals: ChatP
   // A reply cut off in the middle of a block must not leak raw markup.
   const open = body.search(/<create-item>|<created-item>|<show-item>/);
   if (open >= 0) body = body.slice(0, open);
-  return { body: body.replace(/\n{3,}/g, "\n\n").trimEnd(), proposals, shows };
+  // A divider the model drew above its drafts would be left dangling once they are cards.
+  const { body: words, sources } = splitSources(body.replace(/\n{3,}/g, "\n\n").trimEnd());
+  return { body: words.replace(/\n-{3,}$/, "").trimEnd(), proposals, shows, sources };
 }
 
 /** Back-compat helper: the first draft that has not been created yet. */
@@ -334,6 +490,10 @@ export function markCreated(text: string, index: number, created: CreatedItem, a
 export function itemPath(kind: ChatAction["kind"], id: string, entryDate?: string) {
   if (kind === "note") return `/dashboard/notes?note=${encodeURIComponent(id)}`;
   if (kind === "task") return `/dashboard/todo?task=${encodeURIComponent(id)}`;
+  // Inbox shows all of them, with and without a date; the usual first view (Today) would look empty.
+  if (kind === "tasks") return "/dashboard/todo?v=inbox";
+  if (kind === "youdo") return "/dashboard/settings/youdo";
+  if (kind === "widget") return "/dashboard/workspace";
   if (kind === "feed") return "/dashboard/workspace/reader";
   return `/dashboard/journal?d=${encodeURIComponent(entryDate ?? "")}`;
 }

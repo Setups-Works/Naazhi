@@ -53,7 +53,7 @@ const publicOnlyLookup: net.LookupFunction = (hostname, options, callback) => {
 
 type Fetched = { url: string; body: string };
 
-function readBody(res: http.IncomingMessage): Promise<string> {
+function readBody(res: http.IncomingMessage): Promise<Buffer> {
   const encoding = String(res.headers["content-encoding"] ?? "").toLowerCase();
   let stream: Readable = res;
   if (encoding === "gzip") stream = res.pipe(zlib.createGunzip());
@@ -69,12 +69,12 @@ function readBody(res: http.IncomingMessage): Promise<string> {
         reject(new ValidationError("That feed is too large."));
       } else chunks.push(c);
     });
-    stream.on("end", () => resolve(Buffer.concat(chunks).toString("utf8")));
+    stream.on("end", () => resolve(Buffer.concat(chunks)));
     stream.on("error", () => reject(new ValidationError("Couldn’t read that feed.")));
   });
 }
 
-function once(url: URL, accept: string): Promise<{ status: number; location?: string; body: string }> {
+function once(url: URL, accept: string): Promise<{ status: number; location?: string; body: Buffer }> {
   return new Promise((resolve, reject) => {
     const lib = url.protocol === "https:" ? https : http;
     const req = lib.request(
@@ -89,7 +89,7 @@ function once(url: URL, accept: string): Promise<{ status: number; location?: st
         const status = res.statusCode ?? 0;
         if (status >= 300 && status < 400) {
           res.resume();
-          return resolve({ status, location: res.headers.location, body: "" });
+          return resolve({ status, location: res.headers.location, body: Buffer.alloc(0) });
         }
         readBody(res).then((body) => resolve({ status, body }), reject);
       },
@@ -101,6 +101,12 @@ function once(url: URL, accept: string): Promise<{ status: number; location?: st
 }
 
 export async function safeGet(address: string, accept = "application/rss+xml, application/atom+xml, application/xml, text/xml, text/html;q=0.5"): Promise<Fetched> {
+  const { url, body } = await safeGetBytes(address, accept);
+  return { url, body: body.toString("utf8") };
+}
+
+/** The same guarded fetch for something that isn't text (a site's icon). */
+export async function safeGetBytes(address: string, accept: string): Promise<{ url: string; body: Buffer }> {
   let url: URL;
   try {
     url = new URL(address);

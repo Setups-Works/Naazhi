@@ -5,6 +5,8 @@ import JournalShown from "./JournalShown";
 import NotesShown from "./NotesShown";
 import RssShown from "./RssShown";
 import TasksShown from "./TasksShown";
+import WidgetsShown from "./WidgetsShown";
+import YouDoShown from "./YouDoShown";
 import ZohoShown from "./ZohoShown";
 import ComposioShown from "./ComposioShown";
 
@@ -27,6 +29,10 @@ export default function ShownItems({ shows }: { shows: ShowItem[] }) {
             return <RssShown key={i} view={s.view} site={s.site} query={s.query} />;
           case "zoho":
             return <ZohoShown key={i} service={s.service} view={s.view} query={s.query} />;
+          case "youdo":
+            return <YouDoShown key={i} />;
+          case "widgets":
+            return <WidgetsShown key={i} />;
           case "health":
             return <HealthShown key={i} date={s.date} />;
           case "composio":

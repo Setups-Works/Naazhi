@@ -13,6 +13,7 @@ import { deviceBody, deviceRemove, readBody } from "../../server/services/notifi
 import { addFeedInput, itemPatchInput, readAllInput, refreshInput } from "../../server/services/rss/rss.schema";
 import { NOTE_ACTIONS } from "../../server/services/ai/prompts/noteAssist";
 import { RESOURCES } from "./resources";
+import { completeInput } from "../../server/services/tasks/tasks.schema";
 
 /**
  * OpenAPI 3.1 description of the app's HTTP API, served at /api/v1/openapi.json and browsable at /api/v1/docs.
@@ -57,10 +58,26 @@ const chatRequest = z.object({
   // `provider` or `provider:model` (the model picker lists one entry per model, see /api/v1/ai/status).
   provider: z.string().regex(/^[a-z0-9_-]{1,40}(:[A-Za-z0-9._/-]{1,100})?$/),
   localDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  // The caller can draw a card with many to-dos (a "tasks" draft).
+  lists: z.boolean().optional(),
+  // Write the latest answer again; the old one stays until the new one is complete.
+  redo: z.boolean().optional(),
+  // The caller can show suggested next messages (they arrive at the end of the stream, in <follow-ups>).
+  followUps: z.boolean().optional(),
+  // Which cards the caller can draw. 2: changes to many items, and emails without a connected mailbox.
+  cards: z.number().int().min(1).max(99).optional(),
 });
-const actionsRequest = z.object({ messageId: uuid, which: z.union([z.number().int().min(0).max(20), z.literal("all")]).default(0) });
+const actionsRequest = z.object({
+  messageId: uuid,
+  which: z.union([z.number().int().min(0).max(20), z.literal("all")]).default(0),
+  targetId: uuid.optional(),
+  targetIds: z.array(uuid).max(100).optional(),
+  edits: z.record(z.string(), z.record(z.string(), z.string())).optional(),
+  items: z.record(z.string(), z.array(z.number().int().min(0).max(99)).max(100)).optional(),
+  today: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+});
 const actionsResponse = z.object({
-  created: z.array(z.object({ kind: z.enum(["task", "note", "journal"]), id: z.string().optional(), path: z.string() })),
+  created: z.array(z.object({ kind: z.string(), id: z.string().optional(), ids: z.array(z.string()).optional(), path: z.string(), count: z.number().int().optional() })),
 });
 const statusResponse = z.object({
   providers: z.array(
@@ -538,6 +555,19 @@ export function buildOpenApi() {
       },
     };
   }
+
+  resourcePaths["/api/v1/tasks/{id}/complete"] = {
+    parameters: [idParam],
+    post: {
+      tags: ["To-do"],
+      summary: "Tick or untick a to-do",
+      description:
+        "Finishing a repeating to-do creates the next one in the same step, once. Unticking takes that next one back if it hasn't been touched. Sending the state it is already in changes nothing.",
+      security: secured,
+      requestBody: { required: true, content: { "application/json": { schema: toJs(completeInput, "input") } } },
+      responses: { "200": { description: "Its state, and the to-do that was created, if any" }, "400": err("Invalid input."), ...common, "404": err("Not found.") },
+    },
+  };
 
   return {
     openapi: "3.1.0",

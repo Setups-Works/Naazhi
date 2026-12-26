@@ -81,11 +81,12 @@ export default function Page() {
                   these measurements: steps, distance, active calories, heart rate, resting heart rate and sleep.
                 </p>
                 <p>
-                  We store only <strong>daily totals and summaries</strong>, such as steps for the day or minutes slept, not raw readings. They are used only to show
-                  you your own Health page in the app and on the web, and they are visible only to you.
+                  We store only <strong>daily totals and summaries</strong>, such as steps for the day or minutes slept, not raw readings. They are used to show
+                  you your own Health page and to answer your own questions about them in the chat, and they are visible only to you.
                 </p>
                 <p>
-                  We do not use health data for advertising, we do not sell it, and we do not share it with other people or with AI providers. You can stop at any
+                  We do not use health data for advertising, we do not sell it, and we do not share it with other people. If you use the AI chat,
+                  your daily totals go to the AI provider with your message so it can answer questions about them; in AI-free mode they never do. You can stop at any
                   time by turning off Health Connect permissions in your phone settings. You can delete your stored health data by following the deletion steps
                   below.
                 </p>
@@ -113,9 +114,12 @@ export default function Page() {
                   storage, sign-in (Google, if you choose it), and anonymous usage analytics (Google Analytics and Microsoft Clarity, only while “Share anonymous usage” is on).
                 </p>
                 <p>
-                  <strong>AI providers.</strong> AI is optional. If you turn it on, the text you send to the assistant, and the context it needs to answer, goes to
-                  the AI provider you picked (or to your own account with that provider). Nothing goes to an AI model you haven’t chosen, and in AI-free mode nothing
-                  goes at all. Your journal entries and health data are not sent to AI providers.
+                  <strong>AI providers.</strong> AI is optional. If you turn it on, the text, text files and pictures you send to the assistant, and the context it needs to answer, go to
+                  the AI provider you picked (or to your own account with that provider). With our own AI, pictures and questions you ask it to think
+                  longer about may go to a second provider that does this work for us. When an answer needs the web, the search words go to our AI provider
+                  and the search service it uses; you can switch web search off in the chat. An automation (YouDo) sends the AI only what you ticked for it,
+                  which can include your to-dos, notes, calendar, email, health totals or journal. Apart from that, your journal entries are not sent to AI
+                  providers unless you put them in a message. In AI-free mode nothing goes at all.
                 </p>
                 <p>
                   <strong>Other people:</strong> only what you share on purpose, for example people you invite to a shared journal or workspace, or a chat you share

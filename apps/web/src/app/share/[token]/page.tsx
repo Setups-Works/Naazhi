@@ -11,7 +11,8 @@ import ContinueChat from "../../../components/share/ContinueChat";
 import AttachmentImage from "../../../components/ui/AttachmentImage";
 import AudioWave from "../../../components/ui/AudioWave";
 import Markdown from "../../../components/app/Markdown";
-import { parseChatAction } from "../../../lib/chat-actions";
+import Sources from "../../../components/app/chat/web/Sources";
+import { parseChatActions } from "../../../lib/chat-actions";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
@@ -21,6 +22,17 @@ export const metadata: Metadata = {
 };
 
 type Row = { id: string; role: "user" | "assistant"; body: string; created_at: string; attachments: Attachment[] };
+
+/** The words and web sources of an answer; drafts stay private. */
+function SharedAnswer({ text }: { text: string }) {
+  const { body, sources } = parseChatActions(text);
+  return (
+    <>
+      <Markdown text={body} />
+      <Sources icons={false} sources={sources} />
+    </>
+  );
+}
 
 /** A read-only, public view of a chat. Anyone with the (unguessable) link can open it; the owner can switch it off at any time. */
 export default async function Page({ params }: { params: Promise<{ token: string }> }) {
@@ -69,7 +81,7 @@ export default async function Page({ params }: { params: Promise<{ token: string
           {msgs.map((m) => (
             <div key={m.id} className="cx-msg" data-role={m.role}>
               <div className="cx-bubble">
-                {m.body && (m.role === "assistant" ? <Markdown text={parseChatAction(m.body).body} /> : <p>{m.body}</p>)}
+                {m.body && (m.role === "assistant" ? <SharedAnswer text={m.body} /> : <p>{m.body}</p>)}
                 {m.attachments.map((a) => {
                   const u = urls.get(a.path);
                   return (

@@ -19,6 +19,7 @@ const KIND: Record<AppNotification["kind"], { icon: IconName; tone: "blue" | "vi
   admin: { icon: "bullhorn", tone: "blue", label: NOTIFICATION_KINDS.admin.label },
   invite: { icon: "user-group", tone: "violet", label: NOTIFICATION_KINDS.invite.label },
   reader: { icon: "newspaper", tone: "sand", label: NOTIFICATION_KINDS.reader.label },
+  youdo: { icon: "bolt", tone: "violet", label: NOTIFICATION_KINDS.youdo.label },
 };
 
 /** The notification inbox. What this phone notifies you about is in Settings → Notifications. */

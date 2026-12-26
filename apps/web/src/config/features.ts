@@ -13,6 +13,7 @@ export const FEATURES = {
   chatSharing: true,
   universalSearch: true,
   adminPanel: true,
+  automations: true, // YouDo: Settings → YouDo, and from chat
   rssReader: true, // Workspace → Reader: follow feeds and read articles
 
   // Planned — see docs/PHASES.md
@@ -22,8 +23,7 @@ export const FEATURES = {
   email: false, // Phase 3: Gmail through Composio
   integrations: false, // Phase 3: Composio connections page
   meetings: false, // Phase 5
-  automations: false, // Phase 5
-  notifications: true, // App: inbox, push (Android, through Firebase) and reminders. Web notifications are not built.
+  notifications: true, // App: inbox, push (Android, through Firebase) and reminders.
   insightsAi: false, // Phase 5: AI-written insights (today they are computed locally)
   billing: true, // Plans: subscription, pay as you go, bring your own key (Settings → Plan and billing, Admin → Plans)
   payments: true, // Razorpay autopay: live only when RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET and RAZORPAY_WEBHOOK_SECRET are all set

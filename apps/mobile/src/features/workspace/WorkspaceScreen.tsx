@@ -2,12 +2,12 @@ import { useLocalSearchParams } from "expo-router";
 import { View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { WidgetsBoard } from "@/features/widgets/WidgetsBoard";
 import { ReaderScreen } from "@/features/rss/ReaderScreen";
-import { EmptyState } from "@/components/ui/States";
 import { Palette, themedStyles } from "@/constants/theme";
 
 /**
- * The Workspace tab. The Menu opens it on one page with ?view=workspace (the overview, coming soon) or ?view=reader (the RSS Reader);
+ * The Workspace tab. The Menu opens it on one page with ?view=workspace (their own widgets) or ?view=reader (the RSS Reader);
  * there is no switch here, because both have their own tile in the Menu.
  */
 export function WorkspaceScreen() {
@@ -18,7 +18,7 @@ export function WorkspaceScreen() {
         {view === "reader" ? (
           <ReaderScreen />
         ) : (
-          <EmptyState icon="briefcase" title="Workspace: coming soon" hint="Shared spaces where your team keeps notes, tasks and chat together." />
+          <WidgetsBoard />
         )}
       </View>
     </SafeAreaView>

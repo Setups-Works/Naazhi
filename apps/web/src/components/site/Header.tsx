@@ -106,9 +106,10 @@ function FeaturesMenu({ path }: { path: string }) {
         <div
           id="features-menu"
           onMouseEnter={show}
-          className="absolute top-full left-1/2 mt-2 grid w-[min(960px,calc(100vw-48px))] -translate-x-1/2 grid-cols-[1fr_1fr_270px] gap-6 rounded-r4 bg-surface p-4 shadow-e3 ring-1 ring-line animate-glass-in motion-reduce:animate-none"
+          className="absolute top-full left-1/2 mt-2 grid max-h-[calc(100dvh-84px)] w-[min(1120px,calc(100vw-32px))] -translate-x-1/2 grid-cols-3 gap-2 overflow-y-auto rounded-r4 bg-surface p-4 shadow-e3 ring-1 ring-line animate-glass-in motion-reduce:animate-none xl:grid-cols-[1fr_1fr_1fr_240px]"
         >
           <MenuColumn title="The workspace" items={MEGA.workspace} onHover={setHover} />
+          <MenuColumn title="New" items={MEGA.fresh} onHover={setHover} />
           <MenuColumn title="Features" items={MEGA.featured} onHover={setHover} />
           <MenuVisual item={hover} />
         </div>
@@ -129,20 +130,15 @@ function MenuColumn({ title, items, onHover }: { title: string; items: MegaItem[
               href={it.href}
               onMouseEnter={() => onHover(it)}
               onFocus={() => onHover(it)}
-              className="group flex items-start gap-3 rounded-r3 p-2.5 transition-colors hover:bg-surface-muted focus-visible:bg-surface-muted"
+              className="flex items-start gap-3 rounded-r3 p-2.5 transition-colors hover:bg-surface-muted focus-visible:bg-surface-muted"
             >
-              <span className="grid size-10 shrink-0 place-items-center rounded-r2 bg-green-bg text-[15px] text-green-fg">
+              <span className="grid size-9 shrink-0 place-items-center rounded-r2 bg-green-bg text-[14px] text-green-fg">
                 <FA icon={it.icon} />
               </span>
               <span className="min-w-0 flex-1">
                 <b className="block text-[14.5px] font-semibold text-fg">{it.t}</b>
                 <small className="mt-0.5 block text-[12.5px] leading-snug text-fg-muted">{it.d}</small>
               </span>
-              <FA
-                icon={faArrowRight}
-                className="mt-1 text-[12px] text-fg-subtle transition-transform duration-300 group-hover:translate-x-1"
-                aria-hidden
-              />
             </Link>
           </li>
         ))}
@@ -153,10 +149,10 @@ function MenuColumn({ title, items, onHover }: { title: string; items: MegaItem[
 
 /** The picture column: the app on a phone that rises from the bottom edge, cut off at half, its screen following the hovered item. */
 function MenuVisual({ item }: { item: MegaItem | null }) {
-  const shots = [MEGA_DEFAULT_SHOT, ...new Set([...MEGA.workspace, ...MEGA.featured].flatMap((i) => (i.shot ? [i.shot] : [])))];
+  const shots = [MEGA_DEFAULT_SHOT, ...new Set([...MEGA.workspace, ...MEGA.fresh, ...MEGA.featured].flatMap((i) => (i.shot ? [i.shot] : [])))];
   const on = item?.shot ?? MEGA_DEFAULT_SHOT;
   return (
-    <div aria-hidden className="relative hidden min-h-[380px] overflow-hidden rounded-r3 bg-green-bg/50 ring-1 ring-green-fg/10 md:block">
+    <div aria-hidden className="relative hidden min-h-[380px] overflow-hidden rounded-r3 bg-green-bg/50 ring-1 ring-green-fg/10 xl:block">
       <div className="absolute inset-x-0 top-0 z-10 p-4">
         <p className="m-0 text-[11px] font-semibold tracking-[0.1em] text-fg-faint uppercase">{item ? item.t : "Naazhi"}</p>
         <p className="m-0 mt-1 text-[13px] leading-snug text-fg-muted">

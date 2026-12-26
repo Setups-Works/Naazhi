@@ -24,7 +24,8 @@ export const composioShowSchema = z.object({
 /** An email sent from the person's own Gmail account. Plain text only. */
 export const gmailSendSchema = z.object({
   kind: z.literal("gmail_send"),
-  to: z.string().trim().email().max(320),
+  // Empty when the person hasn’t said who it is for: they fill it in on the card, and the server refuses to send without it.
+  to: z.union([z.literal(""), z.string().trim().email().max(320)]),
   subject: z.string().trim().min(1).max(300),
   body: z.string().max(10_000),
 });

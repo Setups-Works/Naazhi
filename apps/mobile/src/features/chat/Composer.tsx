@@ -6,6 +6,8 @@ import { Pressable, View } from "react-native";
 import { pickFiles, type PendingFile } from "./files";
 import type { AiProvider } from "./types";
 import { useRecorder } from "./useRecorder";
+import { ConnectorsButton } from "./ConnectorsSheet";
+import { ReplyOptionsButton } from "./ReplyOptionsSheet";
 import { ModelPickerSheet } from "./ModelPickerSheet";
 import { AppText } from "@/components/ui/AppText";
 import { FilePreviewList } from "@/components/ui/FilePreviewList";
@@ -41,6 +43,8 @@ export function Composer({ busy, providers, provider, onProvider, onSend, onErro
   const [menu, setMenu] = useState(false);
   const rec = useRecorder((f) => setFiles((x) => [...x, f]), onError);
   const current = providers.find((p) => p.id === provider) ?? providers[0];
+  // The message stands in the chat as soon as it is sent, so the box looks empty at once; the words stay here until the server has them.
+  const [sending, setSending] = useState(false);
   const canSend = (text.trim().length > 0 || files.length > 0) && !busy;
 
   // Typing "@" lists the apps the person connected, each with its logo; picking one puts "@Zoho Books" in the message and the assistant
@@ -69,6 +73,7 @@ export function Composer({ busy, providers, provider, onProvider, onSend, onErro
   }
 
   function saved() {
+    setSending(false);
     setText("");
     setFiles([]);
     setPicked([]);
@@ -76,7 +81,9 @@ export function Composer({ busy, providers, provider, onProvider, onSend, onErro
 
   async function submit() {
     if (!canSend) return;
+    setSending(true);
     const ok = await onSend(withMentions(text), files, saved);
+    setSending(false);
     if (ok) saved();
   }
 
@@ -84,12 +91,12 @@ export function Composer({ busy, providers, provider, onProvider, onSend, onErro
     <>
       <ChatComposer bottomInset={bottomInset}>
         <ChatComposerDrawer>
-          {files.length ? <FilePreviewList files={files} onRemove={(i) => setFiles((x) => x.filter((_, j) => j !== i))} /> : null}
+          {files.length && !sending ? <FilePreviewList files={files} onRemove={(i) => setFiles((x) => x.filter((_, j) => j !== i))} /> : null}
           {mention ? (
             <View style={styles.menu} accessibilityRole="menu" accessibilityLabel="Connected apps">
               {atMatches.length === 0 ? (
                 <AppText variant="small" color={Palette.fgSubtle} style={styles.none}>
-                  {connectors.length === 0 ? "No apps connected. Connect Google or Zoho in Settings." : "No connected app with that name."}
+                  {connectors.length === 0 ? "No apps connected yet. Connect one with the plug button below." : "No connected app with that name."}
                 </AppText>
               ) : (
                 atMatches.map((c) => (
@@ -106,7 +113,7 @@ export function Composer({ busy, providers, provider, onProvider, onSend, onErro
               )}
             </View>
           ) : null}
-          {picked.length ? (
+          {picked.length && !sending ? (
             <View style={styles.chips}>
               {picked.map((label) => {
                 const logo = connectors.find((c) => c.label === label)?.logo;
@@ -126,7 +133,7 @@ export function Composer({ busy, providers, provider, onProvider, onSend, onErro
           ) : null}
         </ChatComposerDrawer>
 
-        <ChatComposerInput value={text} onChange={setText} />
+        <ChatComposerInput value={sending ? "" : text} onChange={(t) => !sending && setText(t)} />
 
         <ChatComposerToolbar>
           <Pressable
@@ -138,6 +145,8 @@ export function Composer({ busy, providers, provider, onProvider, onSend, onErro
           >
             <Icon name="paperclip" size={18} color={Palette.fgMuted} />
           </Pressable>
+          <ConnectorsButton picked={picked} onToggle={(label) => setPicked((p) => (p.includes(label) ? p.filter((x) => x !== label) : [...p, label]))} />
+          <ReplyOptionsButton provider={current} />
 
           <Pressable
             accessibilityRole="button"
@@ -145,7 +154,7 @@ export function Composer({ busy, providers, provider, onProvider, onSend, onErro
             onPress={() => setMenu(true)}
             style={styles.model}
           >
-            <AppText variant="bodyStrong" color={Palette.fgMuted}>
+            <AppText variant="bodyStrong" color={Palette.fgMuted} numberOfLines={1} style={styles.modelName}>
               {current?.label}
             </AppText>
             <Icon name="chevron-down" size={11} color={Palette.fgMuted} />
@@ -165,7 +174,8 @@ export function Composer({ busy, providers, provider, onProvider, onSend, onErro
 
 const styles = themedStyles(() => ({
   iconBtn: { width: 38, height: 38, borderRadius: Radius.pill, alignItems: "center", justifyContent: "center" },
-  model: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 38, paddingHorizontal: 10 },
+  model: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 38, paddingHorizontal: 10, flexShrink: 1 },
+  modelName: { flexShrink: 1 },
   spacer: { flex: 1 },
   menu: { borderRadius: Radius.r2, borderWidth: 1, borderColor: Palette.line, backgroundColor: Palette.surface, padding: 4 },
   menuRow: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 48, paddingHorizontal: 8, borderRadius: Radius.r1 },

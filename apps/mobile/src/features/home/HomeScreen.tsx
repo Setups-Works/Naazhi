@@ -1,8 +1,8 @@
 import type { Note } from "@untitled/types";
-import { ago, fmtDuration, isOverdue, rssAge, toDate } from "@untitled/logic";
+import { ago, fmtDuration, fmtNumber, homeHealth, isOverdue, rssAge, toDate } from "@untitled/logic";
 import { Image } from "expo-image";
 import { router } from "expo-router";
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
 
 import { AppText } from "@/components/ui/AppText";
@@ -24,11 +24,13 @@ import { useArticles, useFeeds } from "@/features/rss/queries";
 import { useNotes } from "@/features/notes/queries";
 import { TaskRow } from "@/features/tasks/TaskRow";
 import { useTaskActions, useTasks } from "@/features/tasks/queries";
+import { useToday } from "@/lib/useToday";
 import { useToggleTask } from "@/features/tasks/useToggleTask";
 import { useAppState, useAuth } from "@/providers/AppState";
 import { ReorderableList, type ReorderNode } from "@/components/ui/ReorderableList";
 import { HomePanel, PanelEmpty } from "./HomePanel";
 import { HomeNotices } from "./HomeNotices";
+import { WhatsNewCard } from "./WhatsNewCard";
 import { PersonalityInsightsCard } from "./PersonalityInsightsCard";
 import { useBilling } from "@/features/billing/queries";
 import { TrialBanner } from "@/features/billing/TrialBanner";
@@ -60,6 +62,7 @@ const LABELS: Record<string, string> = {
 export function HomeScreen() {
   const { user } = useAppState();
   const auth = useAuth();
+  const today = useToday();
   const tasksQ = useTasks();
   const journalQ = useJournal();
   const notesQ = useNotes();
@@ -73,11 +76,10 @@ export function HomeScreen() {
   const feedsQ = useFeeds();
   const articlesQ = useArticles({ filter: "all", q: "" });
   const healthQ = useHealthDays();
-  const { add: addTask } = useTaskActions(isoDate());
+  const { add: addTask } = useTaskActions(today);
   const { create: createEntry } = useJournalActions();
   const [taskTitle, setTaskTitle] = useState("");
   const [entryText, setEntryText] = useState("");
-  const today = useMemo(() => isoDate(), []);
   const [refreshing, setRefreshing] = useState(false);
   const [avatarCookie, setAvatarCookie] = useState<string | null>(null);
   const [failedAvatar, setFailedAvatar] = useState<string | null>(null);
@@ -231,7 +233,7 @@ export function HomeScreen() {
   const events = (calendarQ.data ?? []).filter((ev) => (ev.all_day ? ev.start_at.slice(0, 10) : isoDate(toDate(ev.start_at))) === today).slice(0, 5);
   const articles = (articlesQ.data?.pages[0]?.items ?? []).slice(0, 4);
   const unread = (feedsQ.data ?? []).reduce((sum, feed) => sum + feed.unread, 0);
-  const health = (healthQ.data ?? []).find((d) => d.day === today) ?? healthQ.data?.[healthQ.data.length - 1];
+  const health = homeHealth(healthQ.data ?? [], today);
   const chats = (chatsQ.data ?? []).slice(0, 4);
 
   function submitTask() {
@@ -476,15 +478,15 @@ export function HomeScreen() {
       </HomePanel>
     ),
     health: (handle: ReactNode) => (
-      <HomePanel icon="heart-pulse" title="Health" hint="today" onOpen={() => router.push("/health")} handle={handle}>
-        {health && (health.steps !== null || health.sleep_minutes !== null) ? (
+      <HomePanel icon="heart-pulse" title="Health" hint={health?.when} onOpen={() => router.push("/health")} handle={handle}>
+        {health ? (
           <View style={styles.stats}>
             <View style={styles.stat}>
               <AppText variant="small" color={Palette.fgSubtle}>
                 Steps
               </AppText>
               <AppText variant="heading" style={styles.statValue}>
-                {(health.steps ?? 0).toLocaleString()}
+                {health.day.steps === null ? "–" : fmtNumber(health.day.steps)}
               </AppText>
             </View>
             <View style={styles.stat}>
@@ -492,7 +494,7 @@ export function HomeScreen() {
                 Sleep
               </AppText>
               <AppText variant="heading" style={styles.statValue}>
-                {health.sleep_minutes ? fmtDuration(health.sleep_minutes) : "–"}
+                {health.day.sleep_minutes ? fmtDuration(health.day.sleep_minutes) : "–"}
               </AppText>
             </View>
           </View>
@@ -514,6 +516,7 @@ export function HomeScreen() {
     <Screen onRefresh={refresh} refreshing={refreshing} wide>
       {header}
       <HomeNotices />
+      <WhatsNewCard />
       {quick}
 
       {layout.columns === 2 ? (

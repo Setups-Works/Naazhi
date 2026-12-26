@@ -7,12 +7,12 @@ import {
   ChartColumn, ChartPie, Check, CheckCheck, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Circle, CircleCheck, CirclePlus, ClipboardList,
   Clock, CloudDownload, Code, Coins, Columns3, Compass, Copy, Crown, Database, Ellipsis, EllipsisVertical, Eraser, Eye, EyeOff, Feather, File, FileDown, FileText, FileUp,
   Filter, Fingerprint, Flag, Flame, Folder, FolderPlus, Footprints, GitBranch, Globe, GripVertical, Hand, Handshake, Hash, Heading, Heart,
-  HeartPulse, History, House, Image, Inbox, Key, Keyboard, Layers, Link, List, ListChecks, Loader, Lock, LogIn, LogOut, Mail, MailCheck,
+  HeartPulse, History, House, Image, Inbox, Key, Keyboard, Layers, Lightbulb, Link, List, ListChecks, Loader, Lock, LogIn, LogOut, Mail, MailCheck,
   MailOpen, MapPin, Maximize2, Megaphone, Menu, MessageCircle, MessageCircleMore, MessageSquare, MessagesSquare, Mic, Minimize2, Minus,
   Monitor, Moon, Network, Newspaper, Palette, Paperclip, Pause, Pen, PenTool, Pin, Play, Plug, PlugZap, Plus, Quote, RefreshCw, Reply, Rss,
   RotateCcw, RotateCw, Route, Search, Send, Settings, Share2, Shield, ShieldUser, SlidersHorizontal, Smartphone, Smile, SpellCheck, Sprout,
   Square, SquareArrowOutUpRight, Star, SquareCheck, SquarePen, StickyNote, Sun, Table, Tablet, Tag, Terminal, ToggleRight, Trash2, TriangleAlert,
-  Unlink, User, UserLock, UserPlus, Users, Wallet, WandSparkles, Workflow, X, Zap, ZoomIn,
+  Unlink, Volume2, User, UserLock, UserPlus, Users, Wallet, WandSparkles, Workflow, X, Zap, ZoomIn,
   type LucideIcon,
 } from "lucide-react";
 
@@ -36,7 +36,7 @@ const LINE: Record<string, LucideIcon> = {
   "file-lines": FileText, "file-pdf": FileText, filter: Filter, fingerprint: Fingerprint, fire: Flame, flag: Flag, folder: Folder,
   "folder-plus": FolderPlus, gear: Settings, "grip-vertical": GripVertical, "hand-pointer": Hand, handshake: Handshake, hashtag: Hash,
   heading: Heading, heart: Heart, "heart-pulse": HeartPulse, house: House, image: Image, inbox: Inbox, key: Key, keyboard: Keyboard,
-  "layer-group": Layers, link: Link, "link-slash": Unlink, "list-check": ListChecks, "list-ul": List, "location-dot": MapPin, lock: Lock,
+  "layer-group": Layers, lightbulb: Lightbulb, "volume-high": Volume2, link: Link, "link-slash": Unlink, "list-check": ListChecks, "list-ul": List, "location-dot": MapPin, lock: Lock,
   "magnifying-glass": Search, "magnifying-glass-plus": ZoomIn, message: MessageSquare, microphone: Mic, minus: Minus, "mobile-screen": Smartphone,
   moon: Moon, newspaper: Newspaper, "note-sticky": StickyNote, palette: Palette, "paper-plane": Send, paperclip: Paperclip, pause: Pause,
   pen: Pen, "pen-nib": PenTool, "pen-to-square": SquarePen, play: Play, plug: Plug, "plug-circle-check": PlugZap, plus: Plus, "quote-left": Quote,

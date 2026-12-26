@@ -1,10 +1,10 @@
 import type { ViewHandle } from "@/types/native";
-import { toDate } from "@untitled/logic";
+import { chatFamilies, toDate } from "@untitled/logic";
 import { Modal, Pressable, ScrollView, Share, StyleSheet, View, useWindowDimensions } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 
-import { useChatActions, useChats } from "./queries";
+import { useChatActions, useChats, useChatSearch } from "./queries";
 import { ageShort, groupByDate, prettyTitle } from "./text";
 import { AppText } from "@/components/ui/AppText";
 import { Button } from "@/components/ui/Button";
@@ -12,6 +12,7 @@ import { ErrorState, LoadingState } from "@/components/ui/States";
 import { Icon } from "@/components/ui/Icon";
 import { DeleteSheet } from "@/components/ui/DeleteSheet";
 import { PromptSheet } from "@/components/ui/PromptSheet";
+import { TextField } from "@/components/ui/TextField";
 import { Banner } from "@/components/ui/Banner";
 import { Palette, Radius, Shadow, themedStyles } from "@/constants/theme";
 import { api, errorMessage } from "@/lib/api";
@@ -43,6 +44,7 @@ export function RecentChatsDrawer({ visible, activeId, onClose, onSelect, onNew,
   const [rename, setRename] = useState<Chat | null>(null);
   const [confirm, setConfirm] = useState<"clear" | "delete" | null>(null);
   const [confirmChat, setConfirmChat] = useState<Chat | null>(null);
+  const [term, setTerm] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -122,7 +124,9 @@ export function RecentChatsDrawer({ visible, activeId, onClose, onSelect, onNew,
     closeActions();
   }
 
-  const groups = chatsQ.data ? groupByDate(chatsQ.data) : [];
+  const hits = useChatSearch(term);
+  const found = (chatsQ.data ?? []).filter((c) => !hits.term || c.title.toLowerCase().includes(hits.term.toLowerCase()) || hits.ids.has(c.id));
+  const groups = hits.term ? (found.length ? [{ label: `${found.length} ${found.length === 1 ? "chat" : "chats"}`, rows: found.map((chat) => ({ chat, sub: false })) }] : []) : groupByDate(chatFamilies(found)).map((g) => ({ label: g.label, rows: g.items.flatMap((f) => f.rows) }));
   const panelWidth = Math.min(windowWidth * 0.82, 360);
   const menuWidth = Math.max(240, Math.min(panelWidth - 24, 310));
   const menuHeight = 414;
@@ -147,22 +151,25 @@ export function RecentChatsDrawer({ visible, activeId, onClose, onSelect, onNew,
               <View style={styles.pad}>
                 <Button title="New chat" icon="plus" onPress={() => { closeActions(); onNew(); }} style={styles.newChatButton} />
               </View>
-              <ScrollView contentContainerStyle={styles.list}>
+              <View style={styles.pad}>
+                <TextField label="Search chats" value={term} onChangeText={setTerm} autoCapitalize="none" autoCorrect={false} maxLength={80} returnKeyType="search" />
+              </View>
+              <ScrollView contentContainerStyle={styles.list} keyboardShouldPersistTaps="handled">
                 {chatsQ.isPending ? (
                   <LoadingState />
                 ) : chatsQ.isError ? (
                   <ErrorState message={errorMessage(chatsQ.error)} onRetry={() => void chatsQ.refetch()} />
-                ) : chatsQ.data.length ? (
+                ) : groups.length ? (
                   groups.map((group) => (
                     <View key={group.label}>
                       <AppText variant="bodyStrong" color={Palette.fgSubtle} style={styles.groupTitle}>{group.label}</AppText>
-                      {group.items.map((c) => {
+                      {group.rows.map(({ chat: c, sub }) => {
                         const on = c.id === activeId;
                         return (
-                          <View key={c.id} style={styles.row}>
+                          <View key={c.id} style={[styles.row, sub ? styles.sub : null]}>
                             <Pressable
                               accessibilityRole="button"
-                              accessibilityLabel={`Open chat: ${prettyTitle(c.title)}`}
+                              accessibilityLabel={`Open ${sub ? "sub chat" : "chat"}: ${prettyTitle(c.title)}`}
                               accessibilityState={{ selected: on }}
                               accessibilityHint="Long press for more actions"
                               onPress={() => { closeActions(); onSelect(c.id); }}
@@ -171,6 +178,7 @@ export function RecentChatsDrawer({ visible, activeId, onClose, onSelect, onNew,
                               style={[styles.item, on ? styles.itemOn : null]}
                             >
                               {c.pinned ? <Icon name="thumbtack" size={13} color={Palette.greenFg} /> : null}
+                              {sub ? <Icon name="code-branch" size={13} color={Palette.fgSubtle} /> : null}
                               <AppText variant="body" numberOfLines={1} style={styles.title}>
                                 {prettyTitle(c.title)}
                               </AppText>
@@ -193,7 +201,7 @@ export function RecentChatsDrawer({ visible, activeId, onClose, onSelect, onNew,
                   ))
                 ) : (
                   <AppText variant="small" align="center" style={styles.empty}>
-                    No chats yet.
+                    {hits.term ? (hits.searching ? "Searching…" : "No chats match.") : "No chats yet."}
                   </AppText>
                 )}
               </ScrollView>
@@ -223,7 +231,7 @@ export function RecentChatsDrawer({ visible, activeId, onClose, onSelect, onNew,
                     <Action icon="clone" title="Duplicate" onPress={() => {
                       const target = selected;
                       closeActions();
-                      void act(async () => { const copy = await duplicateChat.mutateAsync(target); onSelect(copy.id); });
+                      void act(async () => { const copy = await duplicateChat.mutateAsync({ chat: target }); onSelect(copy.id); });
                     }} />
                     <Action icon="share-nodes" title={selected.share_token ? "Stop sharing" : "Share"} onPress={() => void act(() => toggleShare(selected))} />
                     <Action icon="download" title="Export as Markdown" onPress={() => void act(() => exportMarkdown(selected))} />
@@ -246,7 +254,7 @@ export function RecentChatsDrawer({ visible, activeId, onClose, onSelect, onNew,
       <DeleteSheet
         visible={confirm !== null}
         title={confirm === "clear" ? "Clear this chat?" : "Delete this chat?"}
-        message={confirm === "clear" ? "All messages and their attachments will be deleted. The chat itself stays." : "This chat, its messages and attachments will be permanently deleted."}
+        message={confirm === "clear" ? "All messages and their attachments will be deleted. The chat itself stays." : `This chat, its messages and attachments will be permanently deleted.${chatsQ.data?.some((c) => c.parent_id === confirmChat?.id) ? " Its sub chats stay as chats of their own." : ""}`}
         confirmLabel={confirm === "clear" ? "Clear messages" : "Delete chat"}
         error={error}
         loading={busy}
@@ -291,6 +299,7 @@ const styles = themedStyles(() => ({
   groupTitle: { paddingHorizontal: 12, paddingTop: 18, paddingBottom: 8 },
   item: { flex: 1, flexDirection: "row", alignItems: "center", gap: 10, minHeight: 48, paddingHorizontal: 12, borderRadius: Radius.r2 },
   row: { flexDirection: "row", alignItems: "center", borderRadius: Radius.r2 },
+  sub: { marginLeft: 18 },
   more: { width: 40, height: 44, alignItems: "center", justifyContent: "center" },
   moreOn: { backgroundColor: Palette.glassHi, borderRadius: Radius.pill, borderWidth: 1, borderColor: Palette.line },
   unreadDot: { width: 8, height: 8, borderRadius: Radius.pill, backgroundColor: Palette.greenFg },

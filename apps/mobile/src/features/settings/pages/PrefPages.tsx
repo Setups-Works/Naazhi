@@ -106,6 +106,7 @@ export function AppearancePrefs() {
 export function HomeAssistantPrefs() {
   const { prefs, change, error } = usePrefsSave();
   const [role, setRole] = useState(prefs.role);
+  const [how, setHow] = useState(prefs.chatInstructions);
   return (
     <>
       <SaveError error={error} />
@@ -126,8 +127,11 @@ export function HomeAssistantPrefs() {
         <Row title="What you do" description="Optional. Helps Naazhi tell what matters to you." stacked>
           <TextField label="Your role" value={role} onChangeText={setRole} placeholder="Teacher, founder, student…" maxLength={80} onBlur={() => role.trim() !== prefs.role && void change({ role: role.trim() })} />
         </Row>
-        <Row title="How it writes" description="The tone the assistant uses when it drafts for you." stacked last>
+        <Row title="How it writes" description="The tone the assistant uses when it drafts for you." stacked>
           <Pills label="Writing tone" value={prefs.writeTone} onChange={(writeTone) => void change({ writeTone })} options={[{ key: "", label: "Default" }, ...WRITE_TONES.map((t) => ({ key: t, label: t[0]!.toUpperCase() + t.slice(1) }))]} />
+        </Row>
+        <Row title="Keep in mind in every chat" description="How you want answers, or facts about you. Sent to your AI with each message." stacked last>
+          <TextField label="Your instructions" value={how} onChangeText={setHow} multiline placeholder="Keep answers short. I work in IST. Call me Nila." maxLength={1000} onBlur={() => how.trim() !== prefs.chatInstructions && void change({ chatInstructions: how.trim() })} />
         </Row>
       </Group>
     </>

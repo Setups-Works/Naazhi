@@ -15,7 +15,9 @@ export type Inline =
   | { type: "em"; text: string }
   | { type: "code"; text: string }
   | { type: "item"; text: string; href: string; tip?: string }
-  | { type: "link"; text: string; href: string };
+  | { type: "link"; text: string; href: string }
+  /** A small number that points at a web page behind the sentence: `[1](https://…)`. */
+  | { type: "cite"; text: string; href: string };
 
 export type Align = "left" | "center" | "right";
 export type ListItem = { done?: boolean; text: string };
@@ -42,7 +44,7 @@ export function parseInline(text: string): Inline[] {
       const item = ITEM_LINK.exec(p);
       if (item && item.index === 0 && item[0] === p) return { type: "item", text: item[1]!, href: item[2]!, tip: item[3] };
       const a = /^\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)$/.exec(p);
-      if (a) return { type: "link", text: a[1]!, href: a[2]! };
+      if (a) return { type: /^\d{1,2}$/.test(a[1]!) ? "cite" : "link", text: a[1]!, href: a[2]! };
       return { type: "text", text: p };
     });
 }
@@ -145,3 +147,17 @@ export const appLinkShortcuts = (today: string) => [
   { label: "Health", href: `/dashboard/health?d=${today}` },
   { label: "Journal", href: `/dashboard/journal?d=${today}` },
 ];
+
+/** The words of a text for reading aloud: no marks, no code, no page numbers, no addresses. */
+export function speakable(text: string): string {
+  const words = (t: string) => parseInline(t).map((p) => (p.type === "cite" ? "" : p.text)).join("").replace(/https?:\/\/\S+/g, "").trim();
+  return parseMarkdown(text)
+    .map((b) => {
+      if (b.type === "hr" || b.type === "code") return "";
+      if (b.type === "list") return b.items.map((i) => words(i.text)).join(".\n");
+      if (b.type === "table") return b.rows.map((r) => r.map((c, i) => `${words(b.headers[i] ?? "")}: ${words(c)}`).join(", ")).join(".\n");
+      return words(b.text);
+    })
+    .filter(Boolean)
+    .join("\n");
+}

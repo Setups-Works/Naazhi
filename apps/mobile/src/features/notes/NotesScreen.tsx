@@ -8,7 +8,8 @@ import Animated, { useAnimatedStyle, useSharedValue, withSpring } from "react-na
 import { Pressable, View, type LayoutChangeEvent } from "react-native";
 import { runOnJS } from "react-native-worklets";
 
-import { useNoteActions, useNotes, useTrashActions, useTrashedNotes } from "./queries";
+import { FolderSheet, ManageFoldersSheet } from "./NoteOrganise";
+import { useNoteActions, useNoteFolders, useNotes, useTrashActions, useTrashedNotes } from "./queries";
 import { AppText } from "@/components/ui/AppText";
 import { AttachmentGallery } from "@/components/ui/AttachmentGallery";
 import { Banner } from "@/components/ui/Banner";
@@ -70,6 +71,15 @@ export function NotesScreen({ edges }: { edges?: ("top" | "bottom" | "left" | "r
   const [filter, setFilter] = useState<NoteFilter>("all");
   const [categories, setCategories] = useState<string[]>([]);
   const [withAttachments, setWithAttachments] = useState(false);
+  const [folderOn, setFolderOn] = useState<string | null>(null);
+  const [labelsOn, setLabelsOn] = useState<string[]>([]);
+  const [foldersOpen, setFoldersOpen] = useState(false);
+  const [moving, setMoving] = useState<Note | null>(null);
+  const folders = useNoteFolders().data ?? [];
+  const labels = useMemo(() => [...new Set((notesQ.data ?? []).flatMap((n) => n.labels ?? []))].sort((a, b) => a.localeCompare(b)), [notesQ.data]);
+  // A folder deleted here or on another device stops filtering, rather than leaving an empty list.
+  const folder = folders.find((f) => f.id === folderOn) ?? null;
+  const folderId = folder?.id ?? null;
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [atlas, setAtlas] = useState(false);
   const [sortOpen, setSortOpen] = useState(false);
@@ -95,7 +105,9 @@ export function NotesScreen({ edges }: { edges?: ("top" | "bottom" | "left" | "r
       (filter === "all" || (filter === "pinned" ? n.pinned : n.kind === "voice")) &&
       (!categories.length || categories.includes(n.category)) &&
       (!withAttachments || n.attachments.length > 0) &&
-      (!q || `${n.title} ${n.body} ${n.category}`.toLowerCase().includes(q)),
+      (!folderId || n.folder_id === folderId) &&
+      labelsOn.every((l) => (n.labels ?? []).includes(l)) &&
+      (!q || `${n.title} ${n.body} ${n.category} ${(n.labels ?? []).join(" ")}`.toLowerCase().includes(q)),
     );
     const compare: Record<NoteSort, (a: Note, b: Note) => number> = {
       manual: (a, b) => b.sort_order - a.sort_order,
@@ -103,10 +115,10 @@ export function NotesScreen({ edges }: { edges?: ("top" | "bottom" | "left" | "r
       title: (a, b) => noteTitle(a).localeCompare(noteTitle(b)),
     };
     return visible.sort((a, b) => Number(b.pinned) - Number(a.pinned) || compare[sort](a, b));
-  }, [notesQ.data, query, filter, categories, withAttachments, sort]);
+  }, [notesQ.data, query, filter, categories, withAttachments, sort, folderId, labelsOn]);
 
-  const filtersOn = categories.length + Number(withAttachments);
-  const canDrag = sort === "manual" && !query.trim() && filter === "all" && categories.length === 0 && !withAttachments;
+  const filtersOn = categories.length + Number(withAttachments) + Number(!!folderId) + labelsOn.length;
+  const canDrag = sort === "manual" && !query.trim() && filter === "all" && !filtersOn;
 
   function recordPosition(id: string, event: LayoutChangeEvent) {
     const { y, height } = event.nativeEvent.layout;
@@ -137,7 +149,7 @@ export function NotesScreen({ edges }: { edges?: ("top" | "bottom" | "left" | "r
   async function duplicateNote(note: Note) {
     setError("");
     try {
-      const copy = await create.mutateAsync({ title: `${noteTitle(note)} (copy)`.slice(0, 200), body: note.body, category: note.category, color: note.color, pinned: false });
+      const copy = await create.mutateAsync({ title: `${noteTitle(note)} (copy)`.slice(0, 200), body: note.body, category: note.category, color: note.color, pinned: false, folder_id: note.folder_id, labels: note.labels });
       open(copy.data.id);
     } catch (e) {
       setError(errorMessage(e, "Couldn’t duplicate that note."));
@@ -148,7 +160,7 @@ export function NotesScreen({ edges }: { edges?: ("top" | "bottom" | "left" | "r
     setCategories((current) => current.includes(category) ? current.filter((item) => item !== category) : [...current, category]);
   }
 
-  async function changeNote(id: string, changes: { pinned?: boolean; sort_order?: number }) {
+  async function changeNote(id: string, changes: { pinned?: boolean; sort_order?: number; folder_id?: string | null }) {
     setError("");
     try {
       await update.mutateAsync({ id, ...changes });
@@ -213,6 +225,24 @@ export function NotesScreen({ edges }: { edges?: ("top" | "bottom" | "left" | "r
       </View>
 
       <Sheet visible={filtersOpen} onClose={() => setFiltersOpen(false)} title="More filters">
+        {folders.length ? (
+          <>
+            <AppText variant="label" style={styles.sectionLabel}>Folder</AppText>
+            {folders.map((f) => (
+              <FilterOption key={f.id} label={f.name} selected={folderId === f.id} onPress={() => setFolderOn(folderId === f.id ? null : f.id)} />
+            ))}
+            <View style={styles.separator} />
+          </>
+        ) : null}
+        {labels.length ? (
+          <>
+            <AppText variant="label" style={styles.sectionLabel}>Labels</AppText>
+            {labels.map((l) => (
+              <FilterOption key={l} label={l} selected={labelsOn.includes(l)} onPress={() => setLabelsOn((cur) => (cur.includes(l) ? cur.filter((x) => x !== l) : [...cur, l]))} />
+            ))}
+            <View style={styles.separator} />
+          </>
+        ) : null}
         <AppText variant="label" style={styles.sectionLabel}>Category</AppText>
         {CATEGORIES.map((category) => {
           const selected = categories.includes(category);
@@ -246,7 +276,7 @@ export function NotesScreen({ edges }: { edges?: ("top" | "bottom" | "left" | "r
           </View>
         </Pressable>
         {filtersOn ? (
-          <Pressable accessibilityRole="button" onPress={() => { setCategories([]); setWithAttachments(false); }} style={styles.clearFilters}>
+          <Pressable accessibilityRole="button" onPress={() => { setCategories([]); setWithAttachments(false); setFolderOn(null); setLabelsOn([]); }} style={styles.clearFilters}>
             <AppText variant="bodyStrong" color={Palette.greenFg}>Clear filters</AppText>
           </Pressable>
         ) : null}
@@ -267,6 +297,8 @@ export function NotesScreen({ edges }: { edges?: ("top" | "bottom" | "left" | "r
             <View style={[styles.radio, sort === value ? styles.radioOn : null]}>{sort === value ? <View style={styles.radioDot} /> : null}</View>
           </Pressable>
         ))}
+        <AppText variant="label" style={styles.sectionLabel}>Organise</AppText>
+        <OptionAction icon="folder" title="Folders" onPress={() => { setSortOpen(false); setFoldersOpen(true); }} />
         <AppText variant="label" style={styles.sectionLabel}>Import</AppText>
         <OptionAction icon="file-import" title="Import from Notion" onPress={() => { setSortOpen(false); setNotionOpen(true); }} />
       </Sheet>
@@ -278,6 +310,14 @@ export function NotesScreen({ edges }: { edges?: ("top" | "bottom" | "left" | "r
           onImported={(notes) => void change({ recentImports: [{ at: new Date().toISOString(), source: "Notion", notes, folders: 0 }, ...prefs.recentImports].slice(0, 10) })}
         />
       </Sheet>
+
+      <ManageFoldersSheet visible={foldersOpen} onClose={() => setFoldersOpen(false)} />
+      <FolderSheet
+        visible={moving !== null}
+        value={moving?.folder_id ?? null}
+        onPick={(id) => moving && void changeNote(moving.id, { folder_id: id })}
+        onClose={() => setMoving(null)}
+      />
 
       {shareNote ? (
         <ShareLinkSheet
@@ -340,6 +380,7 @@ export function NotesScreen({ edges }: { edges?: ("top" | "bottom" | "left" | "r
         {actionNote ? (
           <View style={styles.noteActions}>
             <OptionAction icon="thumbtack" title={actionNote.pinned ? "Unpin note" : "Pin note"} onPress={() => { const note = actionNote; setActionNote(null); void changeNote(note.id, { pinned: !note.pinned }); }} />
+            <OptionAction icon="folder" title="Move to folder" onPress={() => { const note = actionNote; setActionNote(null); setMoving(note); }} />
             <OptionAction icon="share-nodes" title="Share link" onPress={() => { const note = actionNote; setActionNote(null); setShareNote(note); }} />
             <OptionAction icon="clone" title="Duplicate" onPress={() => { const note = actionNote; setActionNote(null); void duplicateNote(note); }} />
             <OptionAction icon="arrow-up" title="Move up" disabled={sort !== "manual" || noteSiblings(actionNote)[0]?.id === actionNote.id} onPress={() => void moveNote(actionNote, -1)} />
@@ -349,6 +390,15 @@ export function NotesScreen({ edges }: { edges?: ("top" | "bottom" | "left" | "r
       </Sheet>
 
     </Screen>
+  );
+}
+
+function FilterOption({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="checkbox" accessibilityLabel={label} accessibilityState={{ checked: selected }} onPress={onPress} style={styles.filterOption}>
+      <AppText variant="body">{label}</AppText>
+      <View style={[styles.check, selected ? styles.checkSelected : null]}>{selected ? <Icon name="check" size={12} color={Palette.onDark} /> : null}</View>
+    </Pressable>
   );
 }
 
@@ -454,6 +504,13 @@ function NoteCard({
         <AppText variant="heading" numberOfLines={2} style={styles.noteTitle}>{noteTitle(note)}</AppText>
         {note.kind === "voice" ? <View style={styles.metaChip}><Icon name="wave-square" size={13} color={tint.fg} /><AppText variant="small">Voice note</AppText></View> : null}
         {note.body.trim() ? <View style={styles.preview}><Markdown text={note.body} /></View> : null}
+        {note.labels?.length ? (
+          <View style={styles.labels}>
+            {note.labels.map((l) => (
+              <View key={l} style={styles.metaChip}><Icon name="tag" size={12} color={tint.fg} /><AppText variant="small">{l}</AppText></View>
+            ))}
+          </View>
+        ) : null}
         {note.attachments.length > 0 && note.kind !== "voice" ? (
           <View style={styles.metaChip}><Icon name="paperclip" size={13} color={tint.fg} /><AppText variant="small">{note.attachments.length} attached</AppText></View>
         ) : null}
@@ -467,7 +524,7 @@ function NoteCard({
   );
 }
 
-function OptionAction({ icon, title, onPress, disabled = false }: { icon: "thumbtack" | "clone" | "arrow-up" | "arrow-down" | "share-nodes" | "file-import"; title: string; onPress: () => void; disabled?: boolean }) {
+function OptionAction({ icon, title, onPress, disabled = false }: { icon: "thumbtack" | "folder" | "clone" | "arrow-up" | "arrow-down" | "share-nodes" | "file-import"; title: string; onPress: () => void; disabled?: boolean }) {
   return (
     <Pressable accessibilityRole="button" accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} style={[styles.optionAction, disabled ? styles.optionDisabled : null]}>
       <Icon name={icon} size={16} color={Palette.fgSubtle} />
@@ -500,6 +557,7 @@ const styles = themedStyles(() => ({
   noteTitle: { fontSize: 25, lineHeight: 29, marginTop: 1 },
   preview: { maxHeight: 154, overflow: "hidden" },
   metaChip: { minHeight: 30, alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 7, paddingHorizontal: 11, borderRadius: Radius.pill, backgroundColor: Palette.glassHi },
+  labels: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
   cardFooter: { minHeight: 38, flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 10, marginTop: 3, paddingTop: 10, borderTopWidth: 1 },
   category: { fontSize: 13, lineHeight: 18 },
   optionAction: { minHeight: 48, flexDirection: "row", alignItems: "center", gap: 14, paddingHorizontal: 8 },

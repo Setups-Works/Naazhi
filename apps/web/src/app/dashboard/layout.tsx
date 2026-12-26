@@ -16,7 +16,7 @@ import AcquisitionSync from "../../components/app/AcquisitionSync";
 import ChatWidget from "../../components/app/ChatWidget";
 import CountryGate from "../../features/billing/CountryGate";
 import DesktopBridge from "../../components/app/DesktopBridge";
-import WebBrief from "../../features/notifications/WebBrief";
+import Reminders from "../../features/notifications/Reminders";
 import { cleanOnboarding, shouldShowOnboarding } from "../../lib/onboarding";
 
 export const metadata: Metadata = { title: "Dashboard — Naazhi", robots: { index: false } };
@@ -91,7 +91,7 @@ export default async function Layout({ children }: { children: ReactNode }) {
         <ImpersonationBanner />
         <AnnouncementBanner items={announcements} />
         <div className="ap-body">{children}</div>
-        <WebBrief enabled={prefs.webBrief} />
+        <Reminders enabled={prefs.webBrief} settings={prefs.reminders} />
         <ChatWidget />
       </div>
       </SettingsDataProvider>

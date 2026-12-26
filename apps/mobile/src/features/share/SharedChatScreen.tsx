@@ -3,7 +3,8 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";
 
-import { ChatMessage, ChatMessageBubble } from "@/features/chat/kit";
+import { splitSources } from "@untitled/validation";
+import { ChatMessage, ChatMessageBubble, Sources } from "@/features/chat/kit";
 import { AppText } from "@/components/ui/AppText";
 import { Button } from "@/components/ui/Button";
 import { Markdown } from "@/components/ui/Markdown";
@@ -59,7 +60,7 @@ export function SharedChatScreen() {
             {q.data.messages.map((m) => (
               <ChatMessage key={m.id} role={m.role}>
                 <ChatMessageBubble mine={m.role === "user"} wide={m.role === "assistant"}>
-                  {m.role === "assistant" ? <Markdown text={m.body} /> : <AppText color={Palette.onDark}>{m.body}</AppText>}
+                  {m.role === "assistant" ? <Answer text={m.body} /> : <AppText color={Palette.onDark}>{m.body}</AppText>}
                 </ChatMessageBubble>
               </ChatMessage>
             ))}
@@ -78,6 +79,16 @@ export function SharedChatScreen() {
         </>
       ) : null}
     </Screen>
+  );
+}
+
+function Answer({ text }: { text: string }) {
+  const { body, sources } = splitSources(text);
+  return (
+    <>
+      <Markdown text={body} />
+      <Sources sources={sources} />
+    </>
   );
 }
 

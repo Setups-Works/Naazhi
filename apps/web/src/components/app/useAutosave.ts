@@ -1,12 +1,34 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 
-/** Calls save(value) shortly after the value stops changing. The first value is never saved. */
+/**
+ * Calls save(value) shortly after the value stops changing. The first value is never saved. A change still waiting when the editor
+ * closes, or when the page is hidden (another tab, the window closing), is saved at once, so the last words typed are never lost.
+ * Saves run one after another: a slow older one can't land on top of a newer one.
+ */
 export function useAutosave<T>(value: T, save: (v: T) => Promise<unknown>, delay = 800, resetKey?: unknown) {
   const [status, setStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const first = useRef(true);
   const saveRef = useRef(save);
   saveRef.current = save;
+  /** Starts the waiting save now (null when nothing is waiting). */
+  const flush = useRef<(() => void) | null>(null);
+  const closing = useRef(false);
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+
+  // Declared before the effect that schedules saves, so on closing this clean-up runs first and that one knows to leave the save alone.
+  useEffect(() => {
+    closing.current = false;
+    const onHide = () => {
+      if (document.visibilityState === "hidden") flush.current?.();
+    };
+    document.addEventListener("visibilitychange", onHide);
+    return () => {
+      document.removeEventListener("visibilitychange", onHide);
+      closing.current = true;
+      flush.current?.();
+    };
+  }, []);
 
   useEffect(() => {
     first.current = true;
@@ -24,7 +46,9 @@ export function useAutosave<T>(value: T, save: (v: T) => Promise<unknown>, delay
     // A failed save (a dropped connection, the server restarting) is retried a few times before the person is told.
     const attempt = async (left: number) => {
       try {
-        await saveRef.current(value);
+        const turn = queue.current.then(() => (live ? saveRef.current(value) : undefined));
+        queue.current = turn.catch(() => undefined);
+        await turn;
         if (live) setStatus("saved");
       } catch {
         if (!live) return;
@@ -32,8 +56,15 @@ export function useAutosave<T>(value: T, save: (v: T) => Promise<unknown>, delay
         else setStatus("error");
       }
     };
-    const t = setTimeout(() => void attempt(3), delay);
+    const start = () => {
+      clearTimeout(t);
+      flush.current = null;
+      void attempt(3);
+    };
+    const t = setTimeout(start, delay);
+    flush.current = start;
     return () => {
+      if (closing.current) return; // the editor closed: let the last save (and its retries) finish
       live = false;
       clearTimeout(t);
       clearTimeout(retry);

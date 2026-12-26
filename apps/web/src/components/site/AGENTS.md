@@ -20,8 +20,10 @@ The building blocks are in `ui.tsx`: `Section` (`band="plain" | "soft" | "ink"`)
   badges, `SocialLinks.tsx` (Naazhi on X and Instagram; the addresses are `X_URL`, `INSTAGRAM_URL` and `X_HANDLE` in `lib/site.ts`, which the schema.org `sameAs` and the Twitter card also read), the Setups Works credit.
 - `Phone.tsx` — the iPhone mockup (`Phone`, `PhoneHalf`, `PhoneRow`). There are no store badges on the site (they were removed); the Android app links to the GitHub release, and `public/store/*` keeps the store-listing pictures.
 - `home/` — the sections of the home page, composed in `app/page.tsx`: `Hero` (three whole phones that fan out on load and drift), `Story`
-  (sticky phone panel whose colour changes per chapter; tiles on a phone), `Capabilities` (swipeable carousel), `Integrations`, `Shortcuts`,
+  (sticky phone panel whose colour changes per chapter; tiles on a phone), `Widgets` (a real home-screen shot beside a widget to try), `Thinking` (research, sub chats and YouDo), `Capabilities` (swipeable carousel), `Integrations`, `Shortcuts`,
   `Ai`, `Trust`, `Pro`.
+- Feature pages (`/features/<slug>`) are data in `lib/featurePages.ts`. A new one needs its route, its `opengraph-image`, `lib/seo.ts`, `app/sitemap.ts` and the menu and footer in `lib/site.ts`; `tests/unit/seo.test.ts` checks them.
+- The Features menu (`MEGA` in `lib/site.ts`) has three columns and keeps every description to one short line; the picture appears only when four columns fit.
 - `content.ts` — copy that makes factual claims (see below). `Logo.tsx` — service logos.
 - Anchor links in `lib/site.ts` must point at ids that exist on the home page (`#workspace`, `#tour`, `#integrations`, `#ai`, `#trust`,
   `#pro`, `#faq`).

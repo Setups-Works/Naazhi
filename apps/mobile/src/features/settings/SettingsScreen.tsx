@@ -35,7 +35,8 @@ import { ImportsPage } from "./pages/ImportsPage";
 import { KeysPage } from "./pages/KeysPage";
 import { SkillsPage } from "./pages/SkillsPage";
 import { GooglePage } from "./pages/GooglePage";
-import { InvitesPage, MicrosoftPage, OtherAppsPage, YouDoPage } from "./pages/SoonPages";
+import { InvitesPage, MicrosoftPage, OtherAppsPage } from "./pages/SoonPages";
+import { YouDoPage } from "./pages/YouDoPage";
 import { ZohoPage } from "./pages/ZohoPage";
 import { useAccountSettings } from "./queries";
 import { SETTINGS_GROUPS, SETTINGS_SECTIONS, type SettingsPrefs, type SettingsSection } from "./types";
@@ -66,6 +67,12 @@ export function SettingsScreen() {
   const { section: requested } = useLocalSearchParams<{ section?: string }>();
   // null = the list of sections; a key = that section on its own screen.
   const [section, setSection] = useState<SettingsSection | null>(SETTINGS_SECTIONS.find((s) => s.key === requested)?.key ?? null);
+  // Settings may already be open when another screen asks for a section.
+  const [asked, setAsked] = useState(requested);
+  if (requested !== asked) {
+    setAsked(requested);
+    setSection(SETTINGS_SECTIONS.find((s) => s.key === requested)?.key ?? null);
+  }
   const openSection = (key: SettingsSection | null) => {
     setSection(key);
     setNotice(null);
@@ -370,7 +377,7 @@ export function SettingsScreen() {
   async function fetchAll(table: string): Promise<TableRow[]> {
     const rows: TableRow[] = [];
     for (let offset = 0; ; offset += 5000) {
-      const page = await dbQuery<TableRow[]>({ table, op: "select", columns: "*", order: [], range: [offset, offset + 4999] });
+      const page = await dbQuery<TableRow[]>({ table, op: "select", columns: "*", order: [{ column: "id", ascending: true }], range: [offset, offset + 4999] });
       rows.push(...(page ?? []));
       if (!page || page.length < 5000) return rows;
     }
@@ -386,7 +393,7 @@ export function SettingsScreen() {
         fetchAll("tasks"), fetchAll("journal_entries"), fetchAll("notes"), fetchAll("chats"), fetchAll("chat_messages"),
       ]);
       const data = { exportedAt: new Date().toISOString(), account: { email: account?.email ?? user?.email, name: account?.name ?? user?.name }, tasks, journal, notes, chats, chatMessages };
-      await shareExport(`untitled-project-export-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(data, null, 2));
+      await shareExport(`naazhi-export-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(data, null, 2));
       setNotice({ kind: "success", text: "Your data is ready to share." });
     });
   }
@@ -403,7 +410,8 @@ export function SettingsScreen() {
 
   async function exportNotesMarkdown() {
     await perform("markdown", async () => {
-      const notes = await fetchAll("notes");
+      // Notes in the Trash are left out, as on the web; "Export everything" has them.
+      const notes = (await fetchAll("notes")).filter((note) => !note.deleted_at).sort((a, b) => String(b.updated_at).localeCompare(String(a.updated_at)));
       const text = notes.map((note) => `# ${String(note.title || "Untitled")}\n\n_${String(note.category)} · ${new Date(String(note.updated_at)).toLocaleDateString()}_\n\n${String(note.body ?? "")}\n`).join("\n---\n\n");
       await shareExport("notes.md", text || "No notes yet.\n");
       setNotice({ kind: "success", text: `Ready to share ${notes.length} notes as Markdown.` });
@@ -476,7 +484,7 @@ export function SettingsScreen() {
   );
 
   return (
-    <Screen contentStyle={styles.page}>
+    <Screen contentStyle={styles.page} page={section ?? ""}>
       {current ? (
         <PageHeader title={current.title} subtitle={current.desc} onBack={() => openSection(null)} backLabel="Settings" />
       ) : (

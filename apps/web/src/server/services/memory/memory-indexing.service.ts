@@ -69,6 +69,9 @@ export async function scheduleMemoryTurnIndexing(opts: {
   }
 }
 
+/** A finished turn leaves the queue: keeping it would keep a second copy of the conversation text. */
+const finish = (id: string) => pool().query("delete from public.memory_indexing_outbox where id = $1", [id]);
+
 /**
  * Processes up to `limit` pending conversation turns from the outbox.
  * Designed to be called by a background cron job or scheduled worker.
@@ -78,7 +81,14 @@ export async function processMemoryOutbox(limit = 10): Promise<{ processed: numb
   let succeeded = 0;
   let failed = 0;
 
-  // Claim pending outbox items atomically
+  // A turn whose worker died on its last attempt can't be claimed again: close it, so it doesn't sit in 'processing' for good.
+  await pool().query(
+    `update public.memory_indexing_outbox set status = 'failed', processed_at = now(), last_error = 'Interrupted'
+     where status = 'processing' and attempts >= $1 and coalesce(claimed_at, created_at) < now() - interval '15 minutes'`,
+    [MEMORY_CONFIG.maxOutboxAttempts],
+  );
+
+  // Claim waiting items atomically, including ones a restart left half-done
   const { rows } = await pool().query<{
     id: string;
     user_id: string;
@@ -90,10 +100,11 @@ export async function processMemoryOutbox(limit = 10): Promise<{ processed: numb
     attempts: number;
   }>(
     `update public.memory_indexing_outbox
-     set status = 'processing', attempts = attempts + 1
+     set status = 'processing', attempts = attempts + 1, claimed_at = now()
      where id in (
        select id from public.memory_indexing_outbox
-       where status = 'pending' and attempts < $1
+       where attempts < $1
+         and (status = 'pending' or (status = 'processing' and coalesce(claimed_at, created_at) < now() - interval '15 minutes'))
        order by created_at asc
        limit $2
        for update skip locked
@@ -111,12 +122,7 @@ export async function processMemoryOutbox(limit = 10): Promise<{ processed: numb
       const active = await isMemoryActive(item.user_id);
       if (!active) {
         // User opted out or paused since turn occurred: discard without indexing
-        await pool().query(
-          `update public.memory_indexing_outbox
-           set status = 'done', processed_at = now()
-           where id = $1`,
-          [item.id],
-        );
+        await finish(item.id);
         succeeded++;
         continue;
       }
@@ -138,17 +144,12 @@ export async function processMemoryOutbox(limit = 10): Promise<{ processed: numb
         content: memoryContent,
       });
 
-      await pool().query(
-        `update public.memory_indexing_outbox
-         set status = 'done', processed_at = now()
-         where id = $1`,
-        [item.id],
-      );
+      await finish(item.id);
       succeeded++;
     } catch (err) {
       // The chat was deleted before its turn was indexed: there is nothing to remember, and retrying can't help.
       if ((err as { code?: unknown } | null)?.code === "23503") {
-        await pool().query(`update public.memory_indexing_outbox set status = 'done', processed_at = now() where id = $1`, [item.id]);
+        await finish(item.id);
         succeeded++;
         continue;
       }

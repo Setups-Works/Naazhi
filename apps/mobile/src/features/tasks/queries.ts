@@ -1,31 +1,63 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { completeTask } from "@untitled/api-client";
 import type { Draft } from "@untitled/logic";
-import { firstDue, nextDue } from "@untitled/logic";
+import { firstDue } from "@untitled/logic";
 import type { ItemResponse, Task, TaskList } from "@untitled/types";
 
 import { dbQuery } from "@/features/chat/db";
 import { requestReplan } from "@/features/notifications/useNotificationSync";
 import { api } from "@/lib/api";
+import { getRuntimePrefs } from "@/lib/preferences";
 import { qk } from "@/lib/queryKeys";
 import { notePositiveMoment } from "@/features/review/reviewPrompt";
 
 // Same reads the web makes: the generic /api/v1/db door for lists of everything, the REST endpoints for writes.
-const TASK_COLS = "id,title,description,priority,list_id,due_date,remind_time,done,done_at,cancelled,archived,recurrence,created_at";
+const TASK_COLS = "id,title,description,priority,list_id,due_date,start_date,remind_time,done,done_at,cancelled,archived,recurrence,parent_id,created_at";
 const LIST_COLS = "id,name,color,created_at";
 const listsKey = ["task-lists"] as const;
 
-export function useTasks() {
+const NO_TASKS: Task[] = [];
+/** Every row of a list asks for its sub-tasks, so the grouping is worked out once per loaded list, not once per row. */
+const grouped = new WeakMap<Task[], Map<string, Task[]>>();
+const byParent = (all: Task[]) => {
+  let map = grouped.get(all);
+  if (!map) {
+    map = new Map();
+    for (const t of all) if (t.parent_id) map.set(t.parent_id, [...(map.get(t.parent_id) ?? []), t]);
+    grouped.set(all, map);
+  }
+  return map;
+};
+const topLevel = (all: Task[]) => all.filter((t) => !t.parent_id);
+
+/** Every task, sub-tasks included. One cached read serves all three hooks below. */
+export function useAllTasks<T = Task[]>(select?: (all: Task[]) => T) {
   return useQuery({
     queryKey: qk.tasks,
-    queryFn: async () =>
-      (await dbQuery<Task[]>({
+    // Open and newest first, so that past the limit it is old finished to-dos that are left out, never the one just added.
+    queryFn: async () => {
+      const rows = await dbQuery<Task[]>({
         table: "tasks",
         op: "select",
         columns: TASK_COLS,
-        order: [{ column: "created_at", ascending: true }],
+        order: [
+          { column: "done", ascending: true },
+          { column: "created_at", ascending: false },
+        ],
         limit: 5000,
-      })) ?? [],
+      });
+      return (rows ?? []).sort((a, b) => a.created_at.localeCompare(b.created_at));
+    },
+    select,
   });
+}
+
+/** The to-dos themselves. Sub-tasks belong to their to-do's page, not to lists, counts or the calendar. */
+export const useTasks = () => useAllTasks(topLevel);
+
+/** The sub-tasks of one to-do, oldest first. */
+export function useSubTasks(parentId: string): Task[] {
+  return useAllTasks(byParent).data?.get(parentId) ?? NO_TASKS;
 }
 
 export function useTaskLists() {
@@ -42,7 +74,7 @@ export function useTaskLists() {
 }
 
 type Changes = Partial<
-  Pick<Task, "title" | "description" | "priority" | "list_id" | "due_date" | "remind_time" | "recurrence" | "done" | "done_at" | "cancelled" | "archived">
+  Pick<Task, "title" | "description" | "priority" | "list_id" | "due_date" | "start_date" | "remind_time" | "recurrence" | "done" | "done_at" | "cancelled" | "archived">
 >;
 
 /** All task writes. Each updates the cached list at once (so Home and To-do agree) and rolls back if the server refuses. */
@@ -83,27 +115,16 @@ export function useTaskActions(today: string) {
         list_id: d.list_id,
         recurrence: d.recurrence,
         remind_time: d.remind_time ?? null,
+        start_date: d.start_date ?? null,
+        ...(d.parent_id ? { parent_id: d.parent_id } : {}),
       }),
     onSettled: refresh,
   });
 
-  /** Complete / un-complete. Completing a repeating task also schedules its next occurrence, exactly as the web does. */
+  /** Complete / un-complete. The server creates the next one of a repeating task in the same step, exactly once, as for the web. */
   const toggle = useMutation({
-    mutationFn: async (t: Task) => {
-      const done = !t.done;
-      await api.patch(`/api/v1/tasks/${t.id}`, { done, done_at: done ? new Date().toISOString() : null });
-      if (done && t.recurrence && t.due_date) {
-        await api.post("/api/v1/tasks", {
-          title: t.title,
-          description: t.description,
-          due_date: nextDue(t.due_date, t.recurrence, today),
-          priority: t.priority,
-          list_id: t.list_id,
-          recurrence: t.recurrence,
-          remind_time: t.remind_time ?? null,
-        });
-      }
-    },
+    // With "Archive completed tasks" on (Settings → To-do), a finished task goes straight to the archive.
+    mutationFn: (t: Task) => completeTask(api, t.id, { done: !t.done, today, archive: !t.done && getRuntimePrefs().archiveCompleted }),
     onMutate: async (t) => {
       const before = await snapshot();
       mapAll((all) => all.map((x) => (x.id === t.id ? { ...x, done: !t.done, done_at: !t.done ? new Date().toISOString() : null } : x)));

@@ -24,7 +24,7 @@ const TASK: Row[] = [
   ["Open the focused task", [["Enter"]]],
   ["Edit the focused task", [["E"]]],
   ["Schedule the focused task", [["T"]]],
-  ["Set priority, Urgent to Low", [["1", "to", "4"]]],
+  ["Set priority, Urgent to None", [["1", "to", "5"]]],
   ["Select tasks", [["Ctrl", "+", "Click"]]],
 ];
 

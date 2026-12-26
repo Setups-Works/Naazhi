@@ -46,9 +46,9 @@ export default function InsightsCard({ handle }: { handle?: ReactNode }) {
     (async () => {
       const since = new Date(Date.now() - 120 * 86_400_000).toISOString().slice(0, 10);
       const [t, j, n] = await Promise.all([
-        sb.from("tasks").select("due_date,done,done_at,created_at,priority,list_id,cancelled,archived,recurrence").limit(5000),
-        sb.from("journal_entries").select("entry_date,body,created_at").gte("entry_date", since).limit(2000),
-        sb.from("notes").select("title,body,category,created_at,updated_at").is("deleted_at", null).limit(2000),
+        sb.from("tasks").select("due_date,done,done_at,created_at,priority,list_id,cancelled,archived,recurrence").order("created_at", { ascending: false }).limit(5000),
+        sb.from("journal_entries").select("entry_date,body,created_at").gte("entry_date", since).order("entry_date", { ascending: false }).limit(2000),
+        sb.from("notes").select("title,body,category,created_at,updated_at").is("deleted_at", null).order("updated_at", { ascending: false }).limit(2000),
       ]);
       if (!live) return;
       if (t.error || j.error || n.error) return setErr(true);

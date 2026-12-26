@@ -1,10 +1,21 @@
 import * as Application from "expo-application";
-import * as InAppUpdates from "expo-in-app-updates";
+import type * as InAppUpdatesModule from "expo-in-app-updates";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AppState, Platform } from "react-native";
 
 import { APP_VERSION } from "@/config/version";
 import { UpdateRequired } from "./UpdateRequired";
+
+// Only Android uses this. A plain import throws in any build without the native part, which would stop the whole app from starting.
+const InAppUpdates = ((): typeof InAppUpdatesModule | null => {
+  if (Platform.OS !== "android") return null;
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    return require("expo-in-app-updates") as typeof InAppUpdatesModule;
+  } catch {
+    return null; // not in this build: updates come from the store page
+  }
+})();
 
 /** The Expo Go app's id: running inside it there is no app of ours to update. */
 const EXPO_GO_ID = "host.exp.exponent";
@@ -46,12 +57,13 @@ export function useUpdate() {
 export function UpdateProvider({ children }: { children: ReactNode }) {
   const version = APP_VERSION;
   // Expo Go is the host app there and has nothing of ours to replace.
-  const supported = Platform.OS === "android" && Application.applicationId !== EXPO_GO_ID;
+  const supported = !!InAppUpdates && Application.applicationId !== EXPO_GO_ID;
   const [state, setState] = useState<UpdateState>({ phase: "idle" });
   const busy = useRef(false);
 
   /** Starts Play's immediate update. Resolves false when Play could not open it (the blocking screen offers a retry). */
   const install = useCallback(async () => {
+    if (!InAppUpdates) return false;
     setState({ phase: "updating" });
     try {
       const started = await InAppUpdates.startUpdate(true);
@@ -66,7 +78,7 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
   /** `quiet` is the automatic check: it never shows "up to date" or a failure, only a required update. */
   const run = useCallback(
     async (quiet: boolean) => {
-      if (!supported || busy.current) return;
+      if (!supported || !InAppUpdates || busy.current) return;
       busy.current = true;
       if (!quiet) setState({ phase: "checking" });
       try {
@@ -90,7 +102,7 @@ export function UpdateProvider({ children }: { children: ReactNode }) {
 
   // On launch, and every time the app returns to the foreground (including coming back from a cancelled Play screen).
   useEffect(() => {
-    if (!supported) return;
+    if (!supported || !InAppUpdates) return;
     // Deferred a tick so the first check is not a state change inside the effect body.
     const first = setTimeout(() => void run(true), 0);
     const sub = AppState.addEventListener("change", (next) => {

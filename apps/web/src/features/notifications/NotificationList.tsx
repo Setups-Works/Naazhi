@@ -1,19 +1,19 @@
 "use client";
-import { NOTIFICATION_KINDS, ago, notificationTarget } from "@untitled/logic";
+import { NOTIFICATION_KINDS, ago, notificationTarget, webNotificationPath } from "@untitled/logic";
 import type { AppNotification, NotificationKind } from "@untitled/types";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { Icon as FA } from "@/components/ui/Icon";
 import type { IconDefinition } from "@fortawesome/fontawesome-svg-core";
-import { faBullhorn, faNewspaper, faUserGroup, faXmark } from "@fortawesome/free-solid-svg-icons";
+import { faBolt, faBullhorn, faNewspaper, faUserGroup, faXmark } from "@fortawesome/free-solid-svg-icons";
 import { publicPath } from "../../lib/hosts";
 import { useInbox, useInboxActions } from "./queries";
 
 /** The icon for each kind; the names come from packages/logic, the icons are the web's. */
-const ICON: Record<NotificationKind, IconDefinition> = { admin: faBullhorn, invite: faUserGroup, reader: faNewspaper };
+const ICON: Record<NotificationKind, IconDefinition> = { admin: faBullhorn, invite: faUserGroup, reader: faNewspaper, youdo: faBolt };
 
 /** A notification's in-app path becomes a web address: the web app lives under /dashboard. */
-const webHref = (path: string) => publicPath(`/dashboard${path}`);
+const webHref = (path: string) => publicPath(webNotificationPath(path));
 
 /**
  * The inbox as a list: the same messages the phone shows. Opening it marks what is there as read (like the phone does), a row opens

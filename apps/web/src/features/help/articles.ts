@@ -373,6 +373,7 @@ export const ARTICLES: readonly HelpArticle[] = [
     blocks: [
       { type: "p", text: "Connect Health from the Naazhi app on your phone. Health data stays on your phone until you allow it, so it can’t be connected from the web." },
       { type: "list", items: ["Android: Google Health Connect (steps, sleep, activity, resting heart rate and weight)", "iPhone: Apple Health, when the iPhone app is available", "You choose what to share, and you can delete stored health summaries at any time"] },
+      { type: "p", text: "When you use the AI chat, your daily totals go to the AI provider with your message, so it can answer questions about them. In AI-free mode they are never sent." },
       { type: "note", tone: "info", text: "Health in Naazhi is for your own reference. It is not a medical device and gives no medical advice." },
     ],
     related: ["install-the-android-app", "delete-your-account"],

@@ -22,7 +22,7 @@ const header = (v: string) => (/^[\x20-\x7e]*$/.test(v) ? v : `=?UTF-8?B?${Buffe
 /** Sends a plain-text email from the person's own Gmail account. */
 export async function sendGmail(userId: string, draft: { to: string; subject: string; body: string }): Promise<Done> {
   const mail = gmailSendSchema.safeParse({ kind: "gmail_send", ...draft });
-  if (!mail.success) throw new ValidationError("That email address doesn’t look right.");
+  if (!mail.success || !mail.data.to) throw new ValidationError("That email address doesn’t look right.");
   const raw = [
     `To: ${oneLine(mail.data.to)}`,
     `Subject: ${header(oneLine(mail.data.subject))}`,

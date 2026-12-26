@@ -1,4 +1,7 @@
-import type { WidgetProps } from "@untitled/logic";
+import { NO_TAPS, type HomeData, type Taps } from "./store";
 
-/** Widgets exist only on iOS and Android; everywhere else (web, tests) there is nothing to update. The platform files do the work. */
-export async function pushWidgets(_props: WidgetProps): Promise<void> {}
+/** Web and tests have no home-screen widgets. */
+export async function pushWidgets(_data: HomeData): Promise<void> {}
+export async function drainTaps(): Promise<Taps> {
+  return NO_TAPS;
+}

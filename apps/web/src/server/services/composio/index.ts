@@ -10,3 +10,4 @@ export { listComposioItems } from "./readers";
 export { createCalendarEvent, sendGmail } from "./drafts";
 export { listGoogleCalendarEvents } from "./calendarImport";
 export { saveEventToJournal } from "./eventToJournal";
+export { upcomingGoogleEvents, type UpcomingEvent } from "./upcoming";

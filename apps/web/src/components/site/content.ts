@@ -21,7 +21,7 @@ import {
   faMobileScreen,
   faPlug,
   faPenToSquare,
-  faRoute,
+  faBolt,
   faShareNodes,
   faShieldHalved,
   faTableColumns,
@@ -42,6 +42,24 @@ import type { Tone } from "../../lib/tones";
 export type Capability = { icon: IconDefinition; t: string; d: string; tone: Tone; status: Status; pts: readonly string[]; shot?: string };
 
 export const CAPABILITIES: Capability[] = [
+  {
+    icon: faTableColumns,
+    t: "Widgets",
+    d: "Widgets you make with a sentence, in Workspace and on your phone’s home screen, with to-dos you can tick right there.",
+    tone: "green",
+    status: "live",
+    pts: ["Made with a sentence, or by hand", "In Workspace and on your home screen", "Tick to-dos without opening the app"],
+    shot: "/mobile/widgets.png",
+  },
+  {
+    icon: faBolt,
+    t: "YouDo automations",
+    d: "Ask once, like “every morning, tell me what’s on today”, and it runs on time or when a matching email arrives.",
+    tone: "violet",
+    status: "live",
+    pts: ["Written in plain words", "At a set time, or when an email arrives", "Reads only what you tick"],
+    shot: "/mobile/youdo.png",
+  },
   {
     icon: faPenToSquare,
     t: "Notes",
@@ -156,7 +174,7 @@ export const CAPABILITIES: Capability[] = [
     tone: "clay",
     status: "live",
     pts: ["Steps, sleep and heart rate from your phone", "On the web, and available to the chat"],
-    shot: "/mobile/health.png",
+    shot: "/mobile/health-2.png",
   },
   {
     icon: faKey,
@@ -213,14 +231,6 @@ export const CAPABILITIES: Capability[] = [
     tone: "sand",
     status: "soon",
     pts: ["Capture and transcribe a meeting", "Turn it into follow-ups"],
-  },
-  {
-    icon: faRoute,
-    t: "Automations",
-    d: "Rules that handle the repetitive parts for you.",
-    tone: "violet",
-    status: "soon",
-    pts: ["Rules that handle the repetitive parts for you"],
   },
 ];
 
@@ -333,7 +343,7 @@ export const FAQS: [string, string][] = [
   ],
   [
     "What can I use today, and what is still coming?",
-    "Notes, tasks, journal (including shared journals), calendar, chat with AI, universal search, Library, Reader, Health, imports and plans with autopay and the Mac and Windows apps are live. Email, meetings, automations, the ChatGPT sign-in and the browser extension are still being built, and the page says so wherever they appear.",
+    "Notes, tasks, journal (including shared journals), calendar, chat with AI, universal search, Library, Reader, Health, widgets, YouDo automations, imports and plans with autopay and the Mac and Windows apps are live. Email, meetings, the ChatGPT sign-in and the browser extension are still being built, and the page says so wherever they appear.",
   ],
   [
     "Can the AI change my things without asking?",

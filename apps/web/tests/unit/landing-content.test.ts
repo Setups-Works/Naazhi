@@ -4,8 +4,8 @@ import { isTone, toneClass } from "../../src/lib/tones";
 import { isLive } from "../../src/lib/logos";
 
 // These mirror docs/CURRENT_STATE.md. If a feature ships, update the doc and this list together.
-const NOT_BUILT = ["Email", "Meetings", "Automations"];
-const BUILT = ["Notes", "Tasks", "Journal", "Calendar", "Chat with AI", "Universal search"];
+const NOT_BUILT = ["Email", "Meetings"];
+const BUILT = ["Notes", "Tasks", "Journal", "Calendar", "Chat with AI", "Universal search", "Widgets", "YouDo automations", "Health"];
 
 describe("landing content stays honest", () => {
   it("only marks shipped capabilities as live", () => {

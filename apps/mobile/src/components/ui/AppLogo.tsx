@@ -45,12 +45,15 @@ export type LogoName = keyof typeof FILES;
 /** Single-colour logos that are black in the file: drawn in the text colour so they stay visible in the charcoal scheme. */
 const MONO: LogoName[] = ["ai-openai", "github", "notion"];
 
+/** Just the logo, for a small place such as a chip. */
+export const LogoImage = ({ name, size }: { name: LogoName; size: number }) => <Image source={FILES[name]} style={{ width: size, height: size }} contentFit="contain" tintColor={MONO.includes(name) ? Palette.fg : undefined} />;
+
 /** The brand logo of an app or service (the same files the web uses), in a small bordered tile like the web's connection rows. */
 export function AppLogo({ name, size = 36 }: { name: LogoName; size?: number }) {
   const inner = Math.round(size * 0.58);
   return (
     <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={[styles.tile, { width: size, height: size }]}>
-      <Image source={FILES[name]} style={{ width: inner, height: inner }} contentFit="contain" tintColor={MONO.includes(name) ? Palette.fg : undefined} />
+      <LogoImage name={name} size={inner} />
     </View>
   );
 }

@@ -1,6 +1,7 @@
 import "server-only";
 import { adminDb, userDb } from "../../session";
-import { parseChatAction } from "../../../lib/chat-actions";
+import { sourcesBlock } from "@untitled/validation/web-sources";
+import { parseChatActions } from "../../../lib/chat-actions";
 
 /**
  * A chat someone shared by link. The token is the only key (32 hex characters, unguessable), looked up exactly, so nobody can list
@@ -11,6 +12,11 @@ const TOKEN = /^[a-f0-9]{32}$/;
 export type SharedMessage = { id: string; role: "user" | "assistant"; body: string; created_at: string };
 export type SharedChat = { title: string; shared_at: string; messages: SharedMessage[] };
 
+const shared = (text: string) => {
+  const { body, sources } = parseChatActions(text);
+  return `${body}${sourcesBlock(sources)}`;
+};
+
 async function load(token: string) {
   if (!TOKEN.test(token)) return null;
   const sb = adminDb();
@@ -18,7 +24,7 @@ async function load(token: string) {
   if (!chat) return null;
   const { data } = await sb.from("chat_messages").select("id,role,body,created_at").eq("chat_id", chat.id).order("created_at");
   // The draft blocks an assistant reply carries are not part of what was shared (the public page hides them too).
-  const messages = ((data ?? []) as SharedMessage[]).map((m) => ({ ...m, body: m.role === "assistant" ? parseChatAction(m.body).body : m.body }));
+  const messages = ((data ?? []) as SharedMessage[]).map((m) => ({ ...m, body: m.role === "assistant" ? shared(m.body) : m.body }));
   return { chat: { title: chat.title as string, shared_at: (chat.shared_at ?? chat.updated_at) as string }, messages };
 }
 

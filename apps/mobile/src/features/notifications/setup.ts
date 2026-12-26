@@ -2,6 +2,7 @@
 import * as Notifications from "expo-notifications";
 import { Platform } from "react-native";
 
+import { registerActions } from "./actions";
 import { CHANNEL } from "./constants";
 
 let done = false;
@@ -13,6 +14,7 @@ export async function configureNotifications() {
   Notifications.setNotificationHandler({
     handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }),
   });
+  await registerActions();
   if (Platform.OS === "android") {
     await Notifications.setNotificationChannelAsync(CHANNEL.messages, {
       name: "Messages",
@@ -27,7 +29,7 @@ export async function configureNotifications() {
     // To-dos and events with a set time: pops up with sound. A channel of its own because Android never raises an existing one.
     await Notifications.setNotificationChannelAsync(CHANNEL.alerts, {
       name: "Timed reminders",
-      description: "10 minutes before and on the time",
+      description: "Before and on the time you set",
       importance: Notifications.AndroidImportance.HIGH,
       sound: "default",
     }).catch(() => undefined);

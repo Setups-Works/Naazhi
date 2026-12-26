@@ -1,5 +1,5 @@
 import type { Task, TaskList } from "@untitled/types";
-import { dayLabel, isoDate } from "./dates";
+import { addDays, dayLabel, isoDate } from "./dates";
 
 export const PRIORITIES = [
   { p: 1, label: "Urgent" },
@@ -234,7 +234,7 @@ export function upcomingDates(due: string, rule: string, to: string, max = 60): 
   const out: string[] = [];
   let cur = due;
   while (out.length < max) {
-    const next = nextDue(cur, rule, cur);
+    const next = nextDue(cur, rule, cur, dayOf(due));
     if (next <= cur || next > to) break;
     out.push(next);
     cur = next;
@@ -249,13 +249,21 @@ export function upcomingDates(due: string, rule: string, to: string, max = 60): 
  */
 export function draftDue(due: string | null, rule: string | null, from = isoDate()): string | null {
   if (rule && NTH_RULE.test(rule) && due && (nthRuleFor(due) !== rule || due < from)) return firstDue(null, rule, from);
+  // A birthday given with its year of birth, or a monthly bill whose day has passed, starts on the next one, not overdue.
+  if (rule && due && due < from) return nextDue(due, rule, addDays(from, -1));
   return firstDue(due, rule, from);
 }
 
-/** The next occurrence of a recurring task, strictly after `after` (default today). */
-export function nextDue(due: string, rule: string, after = isoDate()): string {
+/** The day of the month in an ISO date. */
+export const dayOf = (iso: string) => Number(iso.slice(8, 10));
+
+/**
+ * The next occurrence of a recurring task, strictly after `after` (default today). `day` is the day of the month a monthly or yearly
+ * series is meant for, when the due date had to be cut short: the 31st is due on 28 February, and on 31 March again after that.
+ */
+export function nextDue(due: string, rule: string, after = isoDate(), day = dayOf(due)): string {
   let cur = due;
-  for (let i = 0; i < 800; i++) {
+  for (let i = 0; i < 5000; i++) {
     if (NTH_RULE.test(rule)) {
       cur = nextNth(cur, rule);
       if (cur > after) return cur;
@@ -271,9 +279,9 @@ export function nextDue(due: string, rule: string, after = isoDate()): string {
     else if (rule === "biweekly") dt.setDate(dt.getDate() + 14);
     else if (rule === "monthly") {
       const first = new Date(y, m, 1); // first day of next month
-      dt.setTime(new Date(first.getFullYear(), first.getMonth(), Math.min(d, daysIn(first.getFullYear(), first.getMonth()))).getTime());
+      dt.setTime(new Date(first.getFullYear(), first.getMonth(), Math.min(day, daysIn(first.getFullYear(), first.getMonth()))).getTime());
     } else if (rule === "yearly") {
-      dt.setTime(new Date(y + 1, m - 1, Math.min(d, daysIn(y + 1, m - 1))).getTime());
+      dt.setTime(new Date(y + 1, m - 1, Math.min(day, daysIn(y + 1, m - 1))).getTime());
     } else return cur;
     cur = isoDate(dt);
     if (cur > after) return cur;

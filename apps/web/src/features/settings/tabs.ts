@@ -11,6 +11,7 @@ export type SettingsTab =
   | "danger"
   | "notes"
   | "todo"
+  | "notifications"
   | "skills"
   | "legal"
   | "apps"
@@ -40,6 +41,7 @@ const SLUGS: Record<SettingsSection, string> = {
   danger: "danger",
   notes: "notes",
   todo: "todo",
+  notifications: "notifications",
   skills: "skills",
   legal: "legal",
   apps: "get-apps",

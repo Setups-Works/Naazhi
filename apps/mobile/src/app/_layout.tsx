@@ -88,7 +88,7 @@ function Routes({ fresh }: { fresh: boolean }) {
   const [resume] = useState<Resume | null>(() => (fresh ? lastRoute : null));
   const { ready, onboardingDone, signedIn, needsSetup, user } = useAppState();
   // Keeps the home-screen widgets in step with the app (and wipes them on sign-out).
-  useWidgetSync(signedIn);
+  useWidgetSync(signedIn, ready);
   // Notifications: reminders planned on the phone, push registration, and opening the right screen when one is tapped.
   useNotificationSync(user?.id ?? null, ready && signedIn && !needsSetup);
   // Firebase Analytics: screen views and the plan, only while signed in and only if the person shares anonymous usage.

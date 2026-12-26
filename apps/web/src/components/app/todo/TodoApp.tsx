@@ -31,7 +31,8 @@ import {
   type ViewKey,
   type ViewOpts,
 } from "../../../lib/tasks";
-import { addDays, isoDate } from "../../../lib/dates";
+import { addDays } from "../../../lib/dates";
+import { useToday } from "../../../hooks/useToday";
 import { useCtxActions } from "../../../lib/context-actions";
 import { readPrefs } from "../../../lib/prefs";
 import Menu, { MenuItem, MenuLabel, MenuRadioGroup, MenuRadioItem, MenuSeparator } from "../../ui/Menu";
@@ -77,7 +78,7 @@ const write = (key: string, v: unknown) => {
 export default function TodoApp() {
   const router = useRouter();
   const params = useSearchParams();
-  const today = useMemo(() => isoDate(), []);
+  const today = useToday();
   const { ask, dialog: confirmDialog } = useConfirm();
 
   const raw = params.get("v");
@@ -177,7 +178,8 @@ export default function TodoApp() {
   });
 
   const bulkComplete = async () => {
-    for (const t of tasks.filter((x) => selected.has(x.id))) await toggle(t);
+    // Only the open ones: ticking a finished task again would reopen it.
+    for (const t of tasks.filter((x) => selected.has(x.id) && !x.done)) await toggle(t);
     setSelected(new Set());
   };
   const bulkDelete = async () => {
@@ -363,7 +365,7 @@ export default function TodoApp() {
         setDialog({ mode: "edit", task: row });
         return;
       }
-      if (/^[1-4]$/.test(k) && row) {
+      if (/^[1-5]$/.test(k) && row) {
         e.preventDefault();
         L.patch(row.id, { priority: Number(k) as Task["priority"] });
         return;
@@ -603,6 +605,8 @@ export default function TodoApp() {
               priority: t.priority,
               list_id: t.list_id,
               recurrence: t.recurrence,
+              start_date: t.start_date,
+              remind_time: t.remind_time,
             })
           }
           onAddSub={(title) =>

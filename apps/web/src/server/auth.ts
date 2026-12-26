@@ -49,6 +49,8 @@ function create() {
     trustedOrigins: [
       env.authUrl,
       ...(publicEnv.siteUrl ? [publicEnv.siteUrl] : []),
+      // The phone app: today's scheme, and the one releases up to 9.5.0 sign in with.
+      "naazhi://",
       "untitled://",
       ...env.authTrustedOrigins,
       ...(process.env.NODE_ENV === "development" ? ["exp://", "exp://**", "exp://192.168.*.*:*/**"] : []),

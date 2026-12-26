@@ -86,3 +86,7 @@ export * from "./billing";
 export * from "./aiConnections";
 export * from "./composio";
 export * from "./notion";
+export * from "./chats";
+export * from "./tasks";
+export * from "./youdo";
+export * from "./customWidgets";

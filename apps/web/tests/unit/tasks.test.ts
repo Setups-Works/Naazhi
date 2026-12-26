@@ -50,6 +50,11 @@ describe("every n-th weekday of the month", () => {
     expect(draftDue(null, "nth:2:wed", "2026-10-08")).toBe("2026-10-14");
     expect(draftDue("2026-11-11", "nth:2:wed", "2026-10-08")).toBe("2026-11-11"); // a later matching date is kept
     expect(draftDue("2026-10-12", "weekly", "2026-10-08")).toBe("2026-10-12");
+    // A birthday given with the year of birth, or one already past this year, starts on the next one; one today stays today.
+    expect(draftDue("1990-03-14", "yearly", "2026-12-25")).toBe("2027-03-14");
+    expect(draftDue("2026-12-25", "yearly", "2026-12-25")).toBe("2026-12-25");
+    expect(draftDue("1996-02-29", "yearly", "2026-12-25")).toBe("2027-02-28");
+    expect(draftDue("2026-01-05", null, "2026-12-25")).toBe("2026-01-05"); // a one-off is left as it was said
   });
   it("handles the last weekday of a month and every 2 weeks", () => {
     expect(firstDue(null, "nth:last:fri", "2026-10-08")).toBe("2026-10-30");

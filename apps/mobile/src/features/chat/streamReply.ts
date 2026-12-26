@@ -1,6 +1,9 @@
 import { reportApi } from "@untitled/api-client";
+import { paced } from "@untitled/logic";
+import { CHAT_CARDS, takeFollowUps, takeWebSteps, type WebStep } from "@untitled/validation";
 import { fetch as streamingFetch } from "expo/fetch";
 
+import type { ReplyOptions } from "./replyOptions";
 import { mobileEnv } from "@/config/env";
 import { authClient, discardLocalSession } from "@/lib/auth-client";
 import { isoDate } from "@/lib/dates";
@@ -13,14 +16,20 @@ export async function streamReply(opts: {
   chatId: string;
   provider: string;
   signal: AbortSignal;
-  onText: (text: string) => void;
+  /** Write the latest answer again; the old one stays until the new one is complete. */
+  redo?: boolean;
+  options: ReplyOptions;
+  /** The text so far, and what is being looked up on the web for it. */
+  onText: (text: string, steps: WebStep[]) => void;
+  /** Suggested next messages, once the answer is complete. */
+  onFollowUps?: (items: string[]) => void;
 }): Promise<{ message: string; code?: string } | null> {
   const cookie = await authClient?.getCookie();
   const res = await streamingFetch(`${mobileEnv.apiBaseUrl}/api/v1/ai/chat`, {
     method: "POST",
     headers: { "content-type": "application/json", ...(cookie ? { Cookie: cookie } : {}) },
     credentials: "omit",
-    body: JSON.stringify({ chatId: opts.chatId, provider: opts.provider, localDate: isoDate() }),
+    body: JSON.stringify({ chatId: opts.chatId, provider: opts.provider, localDate: isoDate(), lists: true, followUps: true, cards: CHAT_CARDS, redo: opts.redo === true, ...opts.options }),
     signal: opts.signal,
   });
   reportApi("POST", "/api/v1/ai/chat", res);
@@ -32,11 +41,20 @@ export async function streamReply(opts: {
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
   let text = "";
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    text += decoder.decode(value, { stream: true });
-    opts.onText(text);
+  const drawing = paced((so: string) => {
+    const seen = takeWebSteps(so);
+    opts.onText(takeFollowUps(seen.text).text, seen.steps);
+  });
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      text += decoder.decode(value, { stream: true });
+      drawing.push(text);
+    }
+  } finally {
+    drawing.end();
   }
+  opts.onFollowUps?.(takeFollowUps(takeWebSteps(text).text).followUps);
   return null;
 }

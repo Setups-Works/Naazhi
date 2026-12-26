@@ -135,7 +135,7 @@ export function AccessScreen({ ctx }: { ctx: Ctx }) {
         <Row
           icon={faBell}
           title="Notifications"
-          text="Get a short morning brief of what’s due today. It shows while Naazhi is open in a tab."
+          text="Get a short morning brief of what’s due, and reminders for to-dos and events with a time. They show while Naazhi is open in a tab."
           state={note === "on" && !briefOn ? "off" : note}
           action={{
             label: note === "on" ? "Turn on" : "Allow",
@@ -149,7 +149,7 @@ export function AccessScreen({ ctx }: { ctx: Ctx }) {
         />
         {briefOn && (
           <button type="button" className="justify-self-start text-[14px] text-fg-subtle underline underline-offset-2 hover:text-fg" onClick={() => ctx.setPrefs({ ...ctx.prefs, webBrief: false })}>
-            Turn the morning brief off
+            Turn reminders off
           </button>
         )}
       </div>

@@ -12,7 +12,7 @@ In words, top to bottom:
 
 - **Clients.** The website (`naazhi.app`) and the signed-in app plus admin (`dashboard.naazhi.app`) are one Next.js app that the proxy serves by host. The Expo / React Native app (Android today, iOS planned) calls the same `/api/v1/*` routes through `packages/api-client`. Puter.js runs in the browser with the user's own Puter account.
 - **Server** (Next.js 16 on Azure App Service, deployed as a Docker image): proxy (host split and session gate) → API v1 routes (Zod, auth, rate limit) → services → repositories → PostgreSQL.
-- **Services today:** auth and account, notes, tasks, journal, chat and AI, calendar, shared journals (collaboration), health, notifications, Reader (RSS), billing and plans, admin. Email, meetings and automations are not built (`FEATURES` flags are off); Composio is planned.
+- **Services today:** auth and account, notes, tasks, journal, chat and AI, calendar, shared journals (collaboration), health, notifications, Reader (RSS), billing and plans, admin. YouDo (automations) runs at set times or on a matching email. Email and meetings are not built (`FEATURES` flags are off); Composio is planned.
 - **Data:** PostgreSQL 16 (RLS on every table, Better Auth tables in the `auth` schema), Redis, and object storage (S3-compatible, Cloudflare R2, or Azure Blob). All files are private and served through our own routes.
 - **External:** Groq (server AI), the user's own key (OpenAI-compatible, fixed list of hosts), Firebase for Android push, and a payment provider that is **not connected yet** (`FEATURES.payments` is off: plan changes are recorded, nobody is charged).
 - **Build and release:** push to `main` → CI → "Deploy web app to Azure". A `vX.Y.Z` tag → "Release Android" → signed APK on GitHub Releases → the app's updater. See `docs/RELEASE_FOR_AGENTS.md`.
@@ -45,7 +45,7 @@ Why: services are reused by the UI (through routes), background jobs, automation
 | Browser                                             | React UI, the `/api/v1/db` client (RLS-protected reads/writes), Puter.js | None. Only `NEXT_PUBLIC_*` |
 | Azure App Service (route handlers, server actions, RSC) | Services, repositories, Groq calls, billing, uploads                  | Yes — via `serverEnv()`    |
 | iOS / Android                                        | Expo app, Better Auth Expo client, shared API transport                   | None; session token in SecureStore |
-| GitHub Actions schedule → `/api/cron/*`             | Hourly jobs such as Reader news notifications (`cron-notifications.yml`) | `CRON_SECRET` bearer token |
+| GitHub Actions schedule → `/api/cron/*`             | Jobs such as Reader news and YouDo runs, every 10 minutes (`cron-notifications.yml`) | `CRON_SECRET` bearer token |
 | Self-hosted Docker services                         | Postgres (RLS, triggers), Better Auth, S3 storage, Redis, realtime       | Docker                     |
 
 **Browser → `/api/v1/db`** (validated, allow-listed, run as the user so RLS applies) is allowed for simple, RLS-covered CRUD (current notes/tasks/journal/chat code does this). It is **not** allowed for anything with business rules, side effects, third-party calls, or multi-table atomicity — those go through a service. Phase 1 migrates notes as the reference and the rest follow.
@@ -85,7 +85,7 @@ Browser → our `/api/v1/integrations/*` → `apps/web/src/server/services/compo
 
 - **Realtime:** Postgres `pg_notify` triggers → Server-Sent Events (`/api/v1/realtime`) → TanStack Query invalidation.
 - **Search:** Postgres full-text (tsvector + GIN) first; pgvector hybrid later.
-- **Jobs:** a scheduled GitHub Actions workflow calls `/api/cron/*` with `CRON_SECRET`; billing periods settle lazily on read, so no cron is needed for them. A `jobs` table with locking and retries is planned for sync, transcription and automations.
+- **Jobs:** a scheduled GitHub Actions workflow calls `/api/cron/*` with `CRON_SECRET`; billing periods settle lazily on read, so no cron is needed for them. A `jobs` table with locking and retries is planned for sync and transcription. YouDo keeps its own schedule and retries in `automations` / `automation_runs` (`/api/cron/youdo`).
 
 ## 9. Monorepo and source layout
 

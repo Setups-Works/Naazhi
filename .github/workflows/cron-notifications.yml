@@ -47,3 +47,16 @@ jobs:
         run: |
           if [ -z "$APP_URL" ] || [ -z "$CRON_SECRET" ]; then echo "APP_URL or CRON_SECRET is not set; skipping."; exit 0; fi
           curl --fail --silent --show-error -X POST -H "Authorization: Bearer $CRON_SECRET" "${APP_URL%/}/api/cron/memory-indexing"
+
+  youdo:
+    # Every ten minutes: run the YouDos (automations) that are due.
+    if: github.event.schedule != '7 * * * *'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Run what is due
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$APP_URL" ] || [ -z "$CRON_SECRET" ]; then echo "APP_URL or CRON_SECRET is not set; skipping."; exit 0; fi
+          curl --fail --max-time 320 --silent --show-error -X POST -H "Authorization: Bearer $CRON_SECRET" "${APP_URL%/}/api/cron/youdo"

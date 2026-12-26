@@ -1,14 +1,15 @@
-import type { WidgetProps } from "@untitled/logic";
+import { NO_TAPS, type HomeData, type Taps } from "./store";
 
-/**
- * Android: redraw the App Widgets that are on the home screen. The widget code is loaded lazily and any failure is swallowed, so Expo Go
- * and builds made before widgets were added keep working and simply have no widgets.
- */
-export async function pushWidgets(props: WidgetProps): Promise<void> {
+/** Redraws the App Widgets on the home screen. Loaded lazily with failures swallowed, so builds without the native part simply have no widgets. */
+export async function pushWidgets(data: HomeData): Promise<void> {
   try {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
-    await (require("./android") as typeof import("./android")).updateAndroidWidgets(props);
+    await (require("./android") as typeof import("./android")).updateAndroidWidgets(data);
   } catch {
     /* no native widget module in this build */
   }
+}
+/** Android saves a tap the moment it is made. */
+export async function drainTaps(): Promise<Taps> {
+  return NO_TAPS;
 }

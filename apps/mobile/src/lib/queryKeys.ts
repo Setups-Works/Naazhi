@@ -7,6 +7,10 @@ export const qk = {
   settings: ["settings"] as const,
   health: ["health"] as const,
   calendar: ["calendar"] as const,
+  widgets: ["custom-widgets"] as const,
+  widgetPreview: (input: unknown) => ["custom-widgets", "preview", input] as const,
+  youdo: ["youdo"] as const,
+  youdoRuns: (id: string) => ["youdo", "runs", id] as const,
   billing: ["billing"] as const,
   billingInvoices: ["billing", "invoices"] as const,
   zohoItems: (service: string, view: string, q: string) => ["zoho", "items", service, view, q] as const, // a Zoho card in chat

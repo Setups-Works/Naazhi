@@ -90,6 +90,13 @@ export default function TaskPanel({
   const saveDesc = () => {
     if (desc !== t.description) onPatch(t.id, { description: desc.slice(0, 5000) });
   };
+  // Closing the panel (Escape, a click outside) removes the fields without a blur, so what was still being typed is saved here.
+  const saveOpen = useRef(() => {});
+  saveOpen.current = () => {
+    if (title.trim() !== t.title) saveTitle();
+    saveDesc();
+  };
+  useEffect(() => () => saveOpen.current(), []);
   async function copyLink() {
     try {
       await navigator.clipboard.writeText(`${window.location.origin}/dashboard/todo?task=${t.id}`);
@@ -326,7 +333,10 @@ export default function TaskPanel({
               <MenuRadioGroup
                 value={status}
                 onValueChange={(v) => {
-                  if (v === "Pending") onPatch(t.id, { done: false, done_at: null, cancelled: false });
+                  if (v === "Pending") {
+                    if (t.cancelled) onPatch(t.id, { cancelled: false });
+                    if (t.done) onToggle({ ...t, cancelled: false });
+                  }
                   else if (v === "Completed") {
                     if (t.cancelled) onPatch(t.id, { cancelled: false });
                     if (!t.done) onToggle({ ...t, cancelled: false });

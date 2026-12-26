@@ -7,6 +7,7 @@ import { AppText } from "@/components/ui/AppText";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Icon, type IconName } from "@/components/ui/Icon";
+import { Sheet } from "@/components/ui/Sheet";
 import { Palette, Radius, Space, themedStyles, Neutral } from "@/constants/theme";
 
 /**
@@ -56,17 +57,62 @@ export function ShownGroup({
   );
 }
 
-/** One row: a glass strip with the item's text; tapping it opens that item. */
-export function ShownRow({ label, onPress, children }: { label: string; onPress: () => void; children: ReactNode }) {
-  return (
+/** One row: a glass strip with the item's text; tapping it opens that item. `before` is a tick, `onMore` adds a button for its menu. */
+export function ShownRow({ label, onPress, children, before, onMore }: { label: string; onPress: () => void; children: ReactNode; before?: ReactNode; onMore?: () => void }) {
+  const text = (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
-      style={({ pressed }) => [styles.row, pressed ? styles.pressed : null]}
+      style={({ pressed }) => [before || onMore ? styles.rowText : styles.row, pressed ? styles.pressed : null]}
     >
       {children}
     </Pressable>
+  );
+  if (!before && !onMore) return text;
+  return (
+    <View style={styles.rowLine}>
+      {before}
+      {text}
+      {onMore ? (
+        <Pressable accessibilityRole="button" accessibilityLabel={label.replace(/^Open/, "Options for")} onPress={onMore} style={styles.side}>
+          <Icon name="ellipsis" size={16} color={Palette.fgMuted} />
+        </Pressable>
+      ) : null}
+    </View>
+  );
+}
+
+/** The round tick before a to-do. */
+export function ShownTick({ done, label, onPress }: { done: boolean; label: string; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: done }} accessibilityLabel={label} onPress={onPress} style={styles.side}>
+      <View style={[styles.tick, done ? styles.tickOn : null]}>{done ? <Icon name="check" size={11} color={Palette.onDark} /> : null}</View>
+    </Pressable>
+  );
+}
+
+/** What can be done with one item, in a sheet. */
+export function ShownMenu({ title, onClose, choices }: { title: string; onClose: () => void; choices: { icon: IconName; label: string; danger?: boolean; onPress: () => void }[] }) {
+  return (
+    <Sheet visible onClose={onClose} title={title}>
+      {choices.map((c) => (
+        <Pressable
+          key={c.label}
+          accessibilityRole="button"
+          onPress={() => {
+            onClose();
+            c.onPress();
+          }}
+          style={styles.choice}
+        >
+          <Icon name={c.icon} size={16} color={c.danger ? Palette.clayFg : Palette.fgSubtle} />
+          <AppText variant="body" color={c.danger ? Palette.clayFg : Palette.fg}>
+            {c.label}
+          </AppText>
+        </Pressable>
+      ))}
+    </Sheet>
   );
 }
 
@@ -90,5 +136,11 @@ const styles = themedStyles(() => ({
   },
   rows: { gap: Space.sm },
   row: { gap: 2, paddingHorizontal: Space.md, paddingVertical: Space.sm, borderRadius: Radius.r2, backgroundColor: Palette.glassHi },
+  rowLine: { flexDirection: "row", alignItems: "center", borderRadius: Radius.r2, backgroundColor: Palette.glassHi },
+  rowText: { flex: 1, gap: 2, paddingHorizontal: Space.sm, paddingVertical: Space.sm, borderRadius: Radius.r2 },
+  side: { width: 44, minHeight: 44, alignItems: "center", justifyContent: "center" },
+  tick: { width: 22, height: 22, borderRadius: Radius.pill, borderWidth: 1, borderColor: Palette.lineStrong, alignItems: "center", justifyContent: "center" },
+  tickOn: { backgroundColor: Palette.fillDark, borderColor: Palette.fillDark },
+  choice: { flexDirection: "row", alignItems: "center", gap: 14, minHeight: 48 },
   pressed: { opacity: 0.8 },
 }));

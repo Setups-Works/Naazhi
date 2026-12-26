@@ -2,6 +2,7 @@ import { dayLabel, recurrenceLabel } from "@untitled/logic";
 import type { Task, TaskList } from "@untitled/types";
 import { Pressable, View } from "react-native";
 
+import { useSubTasks } from "./queries";
 import { AppText } from "@/components/ui/AppText";
 import { Icon } from "@/components/ui/Icon";
 import { SwipeToDelete } from "@/components/ui/SwipeToDelete";
@@ -28,6 +29,7 @@ export function TaskRow({ task, today, list, onToggle, onOpen, onDelete }: Props
 }
 
 function Row({ task, today, list, onToggle, onOpen }: Omit<Props, "onDelete">) {
+  const subs = useSubTasks(task.id);
   const overdue = !task.done && !!task.due_date && task.due_date < today;
   const tint = list ? Tints[list.color as keyof typeof Tints] : undefined;
   return (
@@ -51,11 +53,16 @@ function Row({ task, today, list, onToggle, onOpen }: Omit<Props, "onDelete">) {
         >
           {task.title}
         </AppText>
-        {task.due_date || task.recurrence || list ? (
+        {task.due_date || task.recurrence || list || subs.length ? (
           <View style={styles.meta}>
             {task.due_date ? (
               <AppText variant="small" color={overdue ? Palette.clayFg : Palette.fgSubtle}>
                 {dayLabel(task.due_date, today)}
+              </AppText>
+            ) : null}
+            {subs.length ? (
+              <AppText variant="small" color={Palette.fgSubtle} accessibilityLabel={`${subs.filter((s) => s.done).length} of ${subs.length} sub-tasks done`}>
+                {`↳ ${subs.filter((s) => s.done).length}/${subs.length}`}
               </AppText>
             ) : null}
             {task.recurrence ? (

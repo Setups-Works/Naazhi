@@ -12,7 +12,7 @@ describe("stored chat prompt validation", () => {
   it("rejects empty, non-string, oversized and control-character input", () => {
     expect(validateStoredUserPrompt("  ")).toMatchObject({ ok: false, reason: "empty" });
     expect(validateStoredUserPrompt({ prompt: "hello" })).toMatchObject({ ok: false, reason: "invalid_format" });
-    expect(validateStoredUserPrompt("x".repeat(6_001))).toMatchObject({ ok: false, reason: "too_long" });
+    expect(validateStoredUserPrompt("x".repeat(10_001))).toMatchObject({ ok: false, reason: "too_long" });
     expect(validateStoredUserPrompt("hello\u0000world")).toMatchObject({ ok: false, reason: "invalid_format" });
   });
 

@@ -92,7 +92,7 @@ export function Ask({ ctx, mode }: { ctx: Ctx; mode: "see" | "task" }) {
       const res = await fetch("/api/v1/ai/chat", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ chatId: id, provider, localDate: isoDate() }),
+        body: JSON.stringify({ chatId: id, provider, localDate: isoDate(), lists: true }),
       });
       // Our AI needs a plan, and the plan is chosen at the end of setup: say so here instead of sending people to Settings mid-setup.
       if (res.status === 403) throw new Error("Naazhi’s AI needs a plan, which you’ll choose at the end of setup. Skip this step for now, or pick a model you connected yourself.");

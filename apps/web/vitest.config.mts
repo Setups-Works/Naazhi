@@ -25,6 +25,7 @@ export default defineConfig({
     environment: "node",
     // The opt-in local E5 benchmark (RUN_LOCAL_E5_TESTS=1) downloads and loads the model on first run.
     testTimeout: 60000,
-    include: ["tests/unit/**/*.test.ts", ...(withDb ? ["tests/db/**/*.test.ts"] : [])],
+    // The shared packages keep their tests beside the code; they run here so `pnpm test` and CI cover them too.
+    include: ["tests/unit/**/*.test.ts", "../../packages/*/src/**/*.test.ts", ...(withDb ? ["tests/db/**/*.test.ts"] : [])],
   },
 });
